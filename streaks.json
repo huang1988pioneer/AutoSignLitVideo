@@ -1,221 +1,221 @@
 {
-  "generatedAt": "2026-11-28T21:04:13.221Z",
+  "generatedAt": "2026-11-29T02:42:21.938Z",
   "accountCount": 23,
   "scheduledAccountCount": 23,
-  "streakReportedCount": 0,
-  "totalStreakDays": 0,
-  "pointsReportedCount": 21,
-  "totalPoints": 16306,
+  "streakReportedCount": 6,
+  "totalStreakDays": 27,
+  "pointsReportedCount": 20,
+  "totalPoints": 15431,
   "accounts": [
     {
       "account": 1,
       "label": "samafengtu-checkin (1)",
-      "status": "checked_in",
+      "status": "failed",
       "streakDays": null,
-      "lastSignDay": "2026-11-29",
-      "pointsAwarded": 5,
-      "creditBalance": 1050,
-      "finishedAt": "2026-11-28T20:59:38.416Z"
+      "lastSignDay": null,
+      "pointsAwarded": null,
+      "creditBalance": null,
+      "finishedAt": "2026-11-29T02:40:40.726Z"
     },
     {
       "account": 2,
       "label": "fengtusama-checkin (2)",
-      "status": "checked_in",
-      "streakDays": null,
+      "status": "already_done",
+      "streakDays": 5,
       "lastSignDay": "2026-11-29",
       "pointsAwarded": 10,
-      "creditBalance": 1074,
-      "finishedAt": "2026-11-28T20:59:55.298Z"
+      "creditBalance": 1084,
+      "finishedAt": "2026-11-29T02:38:05.965Z"
     },
     {
       "account": 3,
       "label": "tushenbyfengbro-checkin (3)",
-      "status": "checked_in",
+      "status": "already_done",
       "streakDays": null,
-      "lastSignDay": "2026-11-29",
-      "pointsAwarded": 10,
-      "creditBalance": 840,
-      "finishedAt": "2026-11-28T21:00:08.361Z"
+      "lastSignDay": null,
+      "pointsAwarded": null,
+      "creditBalance": 850,
+      "finishedAt": "2026-11-29T02:38:26.580Z"
     },
     {
       "account": 4,
       "label": "fengwithting0831-checkin (4)",
-      "status": "checked_in",
+      "status": "already_done",
       "streakDays": null,
-      "lastSignDay": "2026-11-29",
-      "pointsAwarded": 10,
-      "creditBalance": 885,
-      "finishedAt": "2026-11-28T21:00:27.123Z"
+      "lastSignDay": null,
+      "pointsAwarded": null,
+      "creditBalance": 895,
+      "finishedAt": "2026-11-29T02:38:37.928Z"
     },
     {
       "account": 5,
       "label": "fengwithfeng1127-checkin (5)",
-      "status": "checked_in",
+      "status": "already_done",
       "streakDays": null,
-      "lastSignDay": "2026-11-29",
-      "pointsAwarded": 5,
-      "creditBalance": 775,
-      "finishedAt": "2026-11-28T21:00:34.688Z"
+      "lastSignDay": null,
+      "pointsAwarded": null,
+      "creditBalance": 780,
+      "finishedAt": "2026-11-29T02:39:08.107Z"
     },
     {
       "account": 6,
       "label": "fengwithtu1127-checkin (6)",
-      "status": "checked_in",
+      "status": "already_done",
       "streakDays": null,
-      "lastSignDay": "2026-11-29",
-      "pointsAwarded": 20,
+      "lastSignDay": null,
+      "pointsAwarded": null,
       "creditBalance": 775,
-      "finishedAt": "2026-11-28T21:01:01.412Z"
+      "finishedAt": "2026-11-29T02:39:01.924Z"
     },
     {
       "account": 7,
       "label": "akaonda333-checkin (7)",
-      "status": "checked_in",
+      "status": "already_done",
       "streakDays": null,
-      "lastSignDay": "2026-11-29",
-      "pointsAwarded": 20,
+      "lastSignDay": null,
+      "pointsAwarded": null,
       "creditBalance": 830,
-      "finishedAt": "2026-11-28T21:02:22.862Z"
+      "finishedAt": "2026-11-29T02:39:08.500Z"
     },
     {
       "account": 8,
       "label": "fbussinesseng-checkin (8)",
-      "status": "checked_in",
+      "status": "already_done",
       "streakDays": null,
-      "lastSignDay": "2026-11-29",
-      "pointsAwarded": 5,
-      "creditBalance": 845,
-      "finishedAt": "2026-11-28T21:01:15.279Z"
+      "lastSignDay": null,
+      "pointsAwarded": null,
+      "creditBalance": 850,
+      "finishedAt": "2026-11-29T02:39:32.609Z"
     },
     {
       "account": 9,
       "label": "engdictatorf-checkin (9)",
-      "status": "checked_in",
+      "status": "already_done",
       "streakDays": null,
-      "lastSignDay": "2026-11-29",
-      "pointsAwarded": 5,
-      "creditBalance": 755,
-      "finishedAt": "2026-11-28T21:01:09.015Z"
+      "lastSignDay": null,
+      "pointsAwarded": null,
+      "creditBalance": 760,
+      "finishedAt": "2026-11-29T02:39:17.452Z"
     },
     {
       "account": 10,
       "label": "fengtuprinfo-checkin (10)",
-      "status": "checked_in",
+      "status": "already_done",
       "streakDays": null,
-      "lastSignDay": "2026-11-29",
-      "pointsAwarded": 10,
-      "creditBalance": 850,
-      "finishedAt": "2026-11-28T21:03:31.638Z"
+      "lastSignDay": null,
+      "pointsAwarded": null,
+      "creditBalance": 860,
+      "finishedAt": "2026-11-29T02:39:41.204Z"
     },
     {
       "account": 11,
       "label": "flottojackpoteng-checkin (11)",
-      "status": "checked_in",
-      "streakDays": null,
+      "status": "already_done",
+      "streakDays": 5,
       "lastSignDay": "2026-11-29",
       "pointsAwarded": 10,
-      "creditBalance": 775,
-      "finishedAt": "2026-11-28T21:01:50.323Z"
+      "creditBalance": 785,
+      "finishedAt": "2026-11-29T02:39:27.118Z"
     },
     {
       "account": 12,
       "label": "feng33feng35feng3-checkin (12)",
-      "status": "checked_in",
+      "status": "already_done",
       "streakDays": null,
-      "lastSignDay": "2026-11-29",
-      "pointsAwarded": 5,
-      "creditBalance": 830,
-      "finishedAt": "2026-11-28T21:01:42.766Z"
+      "lastSignDay": null,
+      "pointsAwarded": null,
+      "creditBalance": 835,
+      "finishedAt": "2026-11-29T02:39:41.933Z"
     },
     {
       "account": 13,
       "label": "chbondg2-checkin (13)",
-      "status": "checked_in",
+      "status": "already_done",
       "streakDays": null,
-      "lastSignDay": "2026-11-29",
-      "pointsAwarded": 10,
-      "creditBalance": 740,
-      "finishedAt": "2026-11-28T21:02:16.253Z"
+      "lastSignDay": null,
+      "pointsAwarded": null,
+      "creditBalance": 750,
+      "finishedAt": "2026-11-29T02:39:52.220Z"
     },
     {
       "account": 14,
       "label": "chbondg_outlook-checkin (14)",
-      "status": "checked_in",
+      "status": "already_done",
       "streakDays": null,
-      "lastSignDay": "2026-11-29",
-      "pointsAwarded": 10,
-      "creditBalance": 855,
-      "finishedAt": "2026-11-28T21:02:17.404Z"
+      "lastSignDay": null,
+      "pointsAwarded": null,
+      "creditBalance": 865,
+      "finishedAt": "2026-11-29T02:40:05.972Z"
     },
     {
       "account": 15,
       "label": "gaokaolevel3iptopscorer_outlook-checkin (15)",
-      "status": "checked_in",
+      "status": "already_done",
       "streakDays": null,
-      "lastSignDay": "2026-11-29",
-      "pointsAwarded": 5,
-      "creditBalance": 765,
-      "finishedAt": "2026-11-28T21:02:18.782Z"
+      "lastSignDay": null,
+      "pointsAwarded": null,
+      "creditBalance": 770,
+      "finishedAt": "2026-11-29T02:40:22.965Z"
     },
     {
       "account": 16,
       "label": "huang1988pioneer_outlook-checkin (16)",
-      "status": "checked_in",
-      "streakDays": null,
+      "status": "already_done",
+      "streakDays": 3,
       "lastSignDay": "2026-11-29",
       "pointsAwarded": 5,
-      "creditBalance": 815,
-      "finishedAt": "2026-11-28T21:03:02.102Z"
+      "creditBalance": 820,
+      "finishedAt": "2026-11-29T02:40:18.112Z"
     },
     {
       "account": 17,
       "label": "fengtuta_tutamail-checkin (17)",
-      "status": "checked_in",
+      "status": "already_done",
       "streakDays": null,
-      "lastSignDay": "2026-11-29",
-      "pointsAwarded": 10,
-      "creditBalance": 850,
-      "finishedAt": "2026-11-28T21:02:39.133Z"
+      "lastSignDay": null,
+      "pointsAwarded": null,
+      "creditBalance": 860,
+      "finishedAt": "2026-11-29T02:42:00.767Z"
     },
     {
       "account": 18,
       "label": "fengfence_mailfence-checkin (18)",
-      "status": "checked_in",
-      "streakDays": null,
+      "status": "already_done",
+      "streakDays": 4,
       "lastSignDay": "2026-11-29",
       "pointsAwarded": 5,
-      "creditBalance": 820,
-      "finishedAt": "2026-11-28T21:02:43.147Z"
+      "creditBalance": 825,
+      "finishedAt": "2026-11-29T02:40:23.119Z"
     },
     {
       "account": 19,
       "label": "goldshoot0720-checkin (19)",
-      "status": "checked_in",
-      "streakDays": null,
+      "status": "already_done",
+      "streakDays": 5,
       "lastSignDay": "2026-11-29",
       "pointsAwarded": 20,
-      "creditBalance": 137,
-      "finishedAt": "2026-11-28T21:03:43.079Z"
+      "creditBalance": 157,
+      "finishedAt": "2026-11-29T02:41:31.939Z"
     },
     {
       "account": 20,
       "label": "abuhg17-checkin (20)",
-      "status": "checked_in",
-      "streakDays": null,
+      "status": "already_done",
+      "streakDays": 5,
       "lastSignDay": "2026-11-29",
       "pointsAwarded": 20,
-      "creditBalance": 454,
-      "finishedAt": "2026-11-28T21:03:21.264Z"
+      "creditBalance": 474,
+      "finishedAt": "2026-11-29T02:42:08.580Z"
     },
     {
       "account": 21,
       "label": "huang1988pioneer-checkin (21)",
-      "status": "checked_in",
+      "status": "already_done",
       "streakDays": null,
-      "lastSignDay": "2026-11-29",
-      "pointsAwarded": 20,
-      "creditBalance": 586,
-      "finishedAt": "2026-11-28T21:03:16.965Z"
+      "lastSignDay": null,
+      "pointsAwarded": null,
+      "creditBalance": 606,
+      "finishedAt": "2026-11-29T02:41:31.578Z"
     },
     {
       "account": 22,
@@ -225,7 +225,7 @@
       "lastSignDay": null,
       "pointsAwarded": null,
       "creditBalance": null,
-      "finishedAt": "2026-11-28T21:03:55.005Z"
+      "finishedAt": "2026-11-29T02:40:41.629Z"
     },
     {
       "account": 33,
@@ -235,7 +235,7 @@
       "lastSignDay": null,
       "pointsAwarded": null,
       "creditBalance": null,
-      "finishedAt": "2026-11-28T21:03:08.395Z"
+      "finishedAt": "2026-11-29T02:40:54.878Z"
     }
   ]
 }
