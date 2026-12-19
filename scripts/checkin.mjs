@@ -26,9 +26,19 @@ try {
   if (result.continueDay != null) {
     console.log(`Continue day streak: ${result.continueDay}`);
   }
+  if (result.rewardType === 'coupon') {
+    console.log(
+      `Reward type: coupon (折價券)${result.discountRate != null ? ` ${result.discountRate}% off` : ''}`
+    );
+  } else if (result.rewardType === 'points') {
+    console.log('Reward type: points (點數)');
+  }
 
   const record = buildCheckinRecord({ accountIndex, accountLabel, result });
   await recordCheckinResult(record);
+  if (record.nextCheckinDate) {
+    console.log(`Next check-in date (Asia/Taipei): ${record.nextCheckinDate}`);
+  }
 
   // Ambiguous or missing outcomes should fail the process so CI surfaces them.
   if (result.status === 'missing' || result.status === 'failed') {

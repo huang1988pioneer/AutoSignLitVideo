@@ -138,6 +138,11 @@ for (let i = 0; i < configuredAccounts.length; i += 1) {
     if (result.continueDay != null) {
       console.log(`Continue day streak: ${result.continueDay}`);
     }
+    if (result.rewardType === 'coupon') {
+      console.log(
+        `Reward type: coupon (折價券)${result.discountRate != null ? ` ${result.discountRate}% off` : ''}`
+      );
+    }
 
     const record = buildCheckinRecord({
       accountIndex: account.index,
@@ -145,6 +150,9 @@ for (let i = 0; i < configuredAccounts.length; i += 1) {
       result
     });
     await recordCheckinResult(record);
+    if (record.nextCheckinDate) {
+      console.log(`Next check-in date (Asia/Taipei): ${record.nextCheckinDate}`);
+    }
     streakRecords.push(record);
 
     const row = { ...account, result, error: null, record };
@@ -489,7 +497,11 @@ function buildSummaryMarkdown({
     for (const account of sorted) {
       const status = account.result?.status ?? 'unknown';
       const reward =
-        account.result?.pointsAwarded != null ? `+${account.result.pointsAwarded}` : '—';
+        account.record?.rewardType === 'coupon'
+          ? `折價券${account.record.discountRate != null ? ` ${account.record.discountRate}%` : ''}`
+          : account.result?.pointsAwarded != null
+            ? `+${account.result.pointsAwarded}`
+            : '—';
       const streak = account.result?.continueDay != null ? String(account.result.continueDay) : '—';
       const points =
         account.result?.creditBalance != null ? String(account.result.creditBalance) : '—';

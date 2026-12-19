@@ -1,5 +1,6 @@
 import { appendFile, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { nextCheckinDateForReward, normalizeRewardType } from './checkin-schedule.mjs';
 
 /**
  * @typedef {object} CheckinRecord
@@ -11,6 +12,9 @@ import { join } from 'node:path';
  * @property {number | null} pointsAwarded
  * @property {number | null} creditBalance
  * @property {string | null} lastSignDay
+ * @property {'points' | 'coupon' | null} rewardType
+ * @property {number | null} discountRate
+ * @property {string | null} nextCheckinDate YYYY-MM-DD in Asia/Taipei
  * @property {string} finishedAt
  */
 
@@ -19,11 +23,12 @@ import { join } from 'node:path';
  * @param {object} options
  * @param {string | number | undefined | null} options.accountIndex
  * @param {string | undefined | null} options.accountLabel
- * @param {{ status?: string, message?: string, continueDay?: number, pointsAwarded?: number, creditBalance?: number, lastSignDay?: string } | null | undefined} options.result
+ * @param {{ status?: string, message?: string, continueDay?: number, pointsAwarded?: number, creditBalance?: number, lastSignDay?: string, rewardType?: string | null, discountRate?: number | null, nextCheckinDate?: string | null } | null | undefined} options.result
  * @param {string | undefined | null} options.error
+ * @param {Date} [options.now]
  * @returns {CheckinRecord}
  */
-export function buildCheckinRecord({ accountIndex, accountLabel, result, error } = {}) {
+export function buildCheckinRecord({ accountIndex, accountLabel, result, error, now = new Date() } = {}) {
   const account =
     accountIndex === undefined || accountIndex === null || String(accountIndex).trim() === ''
       ? null
@@ -33,10 +38,23 @@ export function buildCheckinRecord({ accountIndex, accountLabel, result, error }
   const streakDays =
     streakRaw != null && Number.isFinite(Number(streakRaw)) ? Number(streakRaw) : null;
 
+  const status = result?.status || (error ? 'failed' : 'unknown');
+  const rewardType = normalizeRewardType(result?.rewardType);
+  const discountRate =
+    result?.discountRate != null && Number.isFinite(Number(result.discountRate))
+      ? Number(result.discountRate)
+      : null;
+  const nextCheckinDate = resolveNextCheckinDate({
+    status,
+    rewardType,
+    explicit: result?.nextCheckinDate,
+    now
+  });
+
   return {
     account: Number.isFinite(account) ? account : null,
     label: accountLabel ? String(accountLabel) : null,
-    status: result?.status || (error ? 'failed' : 'unknown'),
+    status,
     message: String(result?.message || error || '').trim(),
     streakDays,
     pointsAwarded:
@@ -48,14 +66,44 @@ export function buildCheckinRecord({ accountIndex, accountLabel, result, error }
         ? Number(result.creditBalance)
         : null,
     lastSignDay: result?.lastSignDay ? String(result.lastSignDay) : null,
+    rewardType,
+    discountRate,
+    nextCheckinDate,
     finishedAt: new Date().toISOString()
   };
 }
 
 /**
+ * Coupon rewards jump to the 1st of next month; points keep the daily cadence.
+ * Only confirmed outcomes schedule the next run — failures retry on the next window.
+ */
+function resolveNextCheckinDate({ status, rewardType, explicit, now }) {
+  if (explicit) return String(explicit);
+  if (status === 'checked_in' || status === 'already_done') {
+    return nextCheckinDateForReward({ rewardType, now });
+  }
+  return null;
+}
+
+/**
+ * Human-readable reward for Markdown tables.
+ * @param {{ rewardType?: string | null, discountRate?: number | null, pointsAwarded?: number | null }} record
+ */
+export function formatRewardLabel(record) {
+  if (record?.rewardType === 'coupon') {
+    return record.discountRate != null ? `折價券 ${record.discountRate}%` : '折價券';
+  }
+  if (record?.pointsAwarded != null) {
+    return `+${record.pointsAwarded}`;
+  }
+  return '';
+}
+
+/**
  * Compact line parsed by LitMediaFlow desktop (`streak=N`, `points=N`).
- * Example: `- #6 samafengtu-checkin: checked_in reward=+10 streak=4 points=2291`
+ * Example: `- #6 samafengtu-checkin: checked_in reward=+10 streak=4 points=2291 next=2026-11-30`
  * `points=` is remaining user points (header balance), not the daily reward.
+ * Coupon rewards print `reward=coupon:10%` instead of `reward=+N`.
  * @param {CheckinRecord} record
  */
 export function formatCompactResultLine(record) {
@@ -63,7 +111,11 @@ export function formatCompactResultLine(record) {
   const label = shortLabel(record.label) || `account-${index}`;
   const parts = [record.status || 'unknown'];
 
-  if (record.pointsAwarded != null) {
+  if (record.rewardType === 'coupon') {
+    parts.push(
+      record.discountRate != null ? `reward=coupon:${record.discountRate}%` : 'reward=coupon'
+    );
+  } else if (record.pointsAwarded != null) {
     parts.push(`reward=+${record.pointsAwarded}`);
   }
   if (record.streakDays != null) {
@@ -71,6 +123,9 @@ export function formatCompactResultLine(record) {
   }
   if (record.creditBalance != null) {
     parts.push(`points=${record.creditBalance}`);
+  }
+  if (record.nextCheckinDate) {
+    parts.push(`next=${record.nextCheckinDate}`);
   }
   if (record.status === 'failed' && record.message) {
     parts.push(`error=${compactMessage(record.message)}`);
@@ -143,6 +198,9 @@ export async function writeStreakRegistry(records, options = {}) {
       lastSignDay: row.lastSignDay,
       pointsAwarded: row.pointsAwarded,
       creditBalance: row.creditBalance,
+      rewardType: row.rewardType ?? null,
+      discountRate: row.discountRate ?? null,
+      nextCheckinDate: row.nextCheckinDate ?? null,
       finishedAt: row.finishedAt
     }))
   };
@@ -170,8 +228,8 @@ async function writeAccountStepSummary(record) {
   const label = escapeMd(shortLabel(record.label) || 'account');
   const streak =
     record.streakDays != null ? String(record.streakDays) : '—';
-  const reward =
-    record.pointsAwarded != null ? `+${record.pointsAwarded}` : '—';
+  const rewardLabel = formatRewardLabel(record);
+  const reward = rewardLabel || '—';
   const points =
     record.creditBalance != null ? String(record.creditBalance) : '—';
   const status = statusBadge(record.status);
@@ -186,6 +244,7 @@ async function writeAccountStepSummary(record) {
     `| 本次獎勵 | ${reward} |`,
     `| 剩餘點數 | **${points}** |`,
     record.lastSignDay ? `| 最近簽到日 | ${escapeMd(record.lastSignDay)} |` : null,
+    record.nextCheckinDate ? `| 下次簽到 | ${escapeMd(record.nextCheckinDate)} |` : null,
     '',
     record.message ? `_${escapeMd(compactMessage(record.message, 200))}_` : null,
     '',
@@ -224,8 +283,8 @@ export function buildStreaksMarkdown(payload) {
     '',
     '### 各帳號',
     '',
-    '| # | 帳號 | 狀態 | 連續天數 | 剩餘點數 | 最近簽到 | 獎勵 |',
-    '| ---: | --- | --- | ---: | ---: | --- | ---: |'
+    '| # | 帳號 | 狀態 | 連續天數 | 剩餘點數 | 最近簽到 | 獎勵 | 下次簽到 |',
+    '| ---: | --- | --- | ---: | ---: | --- | ---: | --- |'
   ];
 
   for (const row of payload.accounts) {
@@ -233,10 +292,11 @@ export function buildStreaksMarkdown(payload) {
     const label = escapeMd(shortLabel(row.label) || `account-${no}`);
     const streak = row.streakDays != null ? String(row.streakDays) : '—';
     const last = row.lastSignDay ? escapeMd(row.lastSignDay) : '—';
-    const reward = row.pointsAwarded != null ? `+${row.pointsAwarded}` : '—';
+    const reward = escapeMd(formatRewardLabel(row) || '—');
     const points = row.creditBalance != null ? String(row.creditBalance) : '—';
+    const next = row.nextCheckinDate ? escapeMd(row.nextCheckinDate) : '—';
     lines.push(
-      `| ${no} | ${label} | ${statusBadge(row.status)} | **${streak}** | **${points}** | ${last} | ${reward} |`
+      `| ${no} | ${label} | ${statusBadge(row.status)} | **${streak}** | **${points}** | ${last} | ${reward} | ${next} |`
     );
   }
 
@@ -244,7 +304,7 @@ export function buildStreaksMarkdown(payload) {
     '',
     '---',
     '',
-    '<sub>連續天數來自 LitMedia `continue_day`；剩餘點數來自 `get-user-info`（帳號餘額，不是每日簽到 +N）。</sub>',
+    '<sub>連續天數來自 LitMedia `continue_day`；剩餘點數來自 `get-user-info`（帳號餘額，不是每日簽到 +N）；獎勵為折價券時下次簽到跳到隔月 1 號（台北時間）。</sub>',
     ''
   );
 

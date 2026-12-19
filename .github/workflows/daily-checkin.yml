@@ -2,10 +2,11 @@ name: Daily LitMedia Check-in
 
 on:
   schedule:
-    # Final Taipei dates are Nov 28 and 29, 2026. The 05:00 slot uses the previous UTC date.
-    # Cron has no year field; the cutoff step also rejects future years and delayed runs.
-    - cron: "0 21 27,28 11 *"
-    - cron: "0 5,13 28,29 11 *"
+    # Three Taipei windows every day: 05:00, 13:00 and 21:00.
+    # The 05:00 Taipei slot falls on the preceding UTC date.
+    - cron: "0 21 * * *"
+    - cron: "0 5 * * *"
+    - cron: "0 13 * * *"
   workflow_dispatch:
     inputs:
       browser:
@@ -21,32 +22,18 @@ on:
 permissions:
   contents: read
 
-env:
-  SCHEDULE_PAUSE_DATE: "20261130"
-
 jobs:
   random_start:
     name: Choose a random scheduled start time
     runs-on: ubuntu-latest
     timeout-minutes: 70
     outputs:
-      allowed: ${{ steps.cutoff.outputs.allowed }}
       account_delays: ${{ steps.schedule.outputs.account_delays }}
       browser: ${{ steps.browser.outputs.browser }}
       install_target: ${{ steps.browser.outputs.install_target }}
     steps:
-      - name: Check the Taipei schedule cutoff
-        id: cutoff
-        shell: bash
-        run: |
-          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" || "$(TZ=Asia/Taipei date +%Y%m%d)" < "$SCHEDULE_PAUSE_DATE" ]]; then
-            echo "allowed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "allowed=false" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Wait for a random time within the hour
-        if: github.event_name == 'schedule' && steps.cutoff.outputs.allowed == 'true'
+        if: github.event_name == 'schedule'
         shell: bash
         run: |
           delay_seconds=$((RANDOM % 3600))
@@ -56,7 +43,6 @@ jobs:
 
       - name: Create staggered account schedule
         id: schedule
-        if: steps.cutoff.outputs.allowed == 'true'
         shell: bash
         run: |
           # Precompute offsets for up to 33 matrix slots. The first slot starts at zero.
@@ -72,7 +58,6 @@ jobs:
 
       - name: Resolve Playwright browser
         id: browser
-        if: steps.cutoff.outputs.allowed == 'true'
         shell: bash
         run: |
           if [ -n "${{ github.event.inputs.browser }}" ]; then
@@ -108,7 +93,6 @@ jobs:
   checkin:
     name: checkin (${{ matrix.account }}) - ${{ matrix.label }}
     needs: [random_start]
-    if: needs.random_start.outputs.allowed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     outputs:
@@ -182,63 +166,32 @@ jobs:
           echo "Rule: each account starts 5–15s after the previous account's scheduled start (account 1 = 0)."
           sleep "$delay_seconds"
 
-      - name: Skip when secret is not configured
-        id: gate
-        shell: bash
-        run: |
-          # A queued account can start later than the scheduling job.
-          if [[ "$GITHUB_EVENT_NAME" == "schedule" && ! "$(TZ=Asia/Taipei date +%Y%m%d)" < "$SCHEDULE_PAUSE_DATE" ]]; then
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if [ -z "${LITMEDIA_STORAGE_STATE_BASE64}" ]; then
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo "Account ${{ matrix.account }}: no LITMEDIA_STORAGE_STATE_BASE64_${{ matrix.account }} — skipped."
-            # Compact line for LitMediaFlow desktop log parsing (no streak when skipped).
-            echo "- #${{ matrix.account }} ${{ matrix.label }}: skipped"
-            mkdir -p test-results
-            node -e '
-              const fs = require("fs");
-              const account = Number(process.env.ACCOUNT);
-              const label = process.env.LABEL || "";
-              const finishedAt = new Date().toISOString();
-              const row = {
-                account,
-                label,
-                status: "skipped",
-                message: `Secret LITMEDIA_STORAGE_STATE_BASE64_${account} is not configured.`,
-                streakDays: null,
-                pointsAwarded: null,
-                creditBalance: null,
-                lastSignDay: null,
-                finishedAt
-              };
-              fs.writeFileSync(`test-results/checkin-result-${account}.json`, JSON.stringify(row, null, 2) + "\n");
-            '
-            {
-              echo "## Account ${{ matrix.account }} — ${{ matrix.label }}"
-              echo ""
-              echo "⏭️ Skipped (secret not configured)."
-              echo ""
-              echo "連續簽到天數：—"
-            } >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "skip=false" >> "$GITHUB_OUTPUT"
-          fi
-        env:
-          ACCOUNT: ${{ matrix.account }}
-          LABEL: ${{ matrix.label }}
-
       - name: Checkout
-        if: steps.gate.outputs.skip != 'true'
         uses: actions/checkout@v4
 
       - name: Set up Node
-        if: steps.gate.outputs.skip != 'true'
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+
+      - name: Fetch published schedule state
+        continue-on-error: true
+        shell: bash
+        run: |
+          curl -fsSL "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/results/streaks.json" -o schedule-state.json \
+            || echo "No published streaks.json yet; every configured account runs."
+
+      # Skips when the numbered secret is missing, or when the last reward was a
+      # coupon (折價券) and its next check-in date (1st of next month) is still ahead.
+      - name: Gate check-in (missing secret or coupon jump)
+        id: gate
+        shell: bash
+        env:
+          ACCOUNT: ${{ matrix.account }}
+          LABEL: ${{ matrix.label }}
+          LITMEDIA_SCHEDULE_STATE: schedule-state.json
+        run: node scripts/checkin-gate.mjs
 
       - name: Install dependencies
         if: steps.gate.outputs.skip != 'true'
@@ -250,11 +203,7 @@ jobs:
 
       - name: Run LitMedia check-in
         if: steps.gate.outputs.skip != 'true'
-        shell: bash
-        run: |
-          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" || "$(TZ=Asia/Taipei date +%Y%m%d)" < "$SCHEDULE_PAUSE_DATE" ]]; then
-            npm run checkin
-          fi
+        run: npm run checkin
 
       # Only runs when the check-in above succeeded, so the session written back
       # is one LitMedia just accepted. Never fails the job: a stale secret still
@@ -265,11 +214,7 @@ jobs:
         env:
           LITMEDIA_SECRETS_TOKEN: ${{ secrets.LITMEDIA_SECRETS_TOKEN }}
           LITMEDIA_SECRETS_REPO: ${{ github.repository }}
-        shell: bash
-        run: |
-          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" || "$(TZ=Asia/Taipei date +%Y%m%d)" < "$SCHEDULE_PAUSE_DATE" ]]; then
-            npm run secret:refresh
-          fi
+        run: npm run secret:refresh
 
       - name: Upload account result and screenshots
         if: always()
@@ -287,7 +232,7 @@ jobs:
   summarize:
     name: 簽到摘要與帳號總點數
     needs: [random_start, checkin]
-    if: always() && needs.random_start.outputs.allowed == 'true' && needs.checkin.result != 'skipped'
+    if: always() && needs.checkin.result != 'skipped'
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -330,9 +275,6 @@ jobs:
         if: always()
         continue-on-error: true
         run: |
-          if [[ "$GITHUB_EVENT_NAME" == "schedule" && ! "$(TZ=Asia/Taipei date +%Y%m%d)" < "$SCHEDULE_PAUSE_DATE" ]]; then
-            exit 0
-          fi
           set -eu
           if [ ! -f test-results/streaks.json ]; then
             echo "No streaks.json to publish; skipping."

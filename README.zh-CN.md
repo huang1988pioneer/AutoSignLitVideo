@@ -169,10 +169,11 @@ cmd /c npm run checkin:all
 日誌中也會輸出桌面端可解析的格式，例如：
 
 ```text
-- #6 samafengtu: checked_in reward=+10 streak=4 points=2291
+- #6 samafengtu: checked_in reward=+10 streak=4 points=2291 next=2026-11-30
+- #4 fengwithting0831: checked_in reward=coupon:10% streak=5 points=895 next=2026-12-01
 ```
 
-`reward=` 是當日簽到獎勵階層；`points=` 是網站右上角的使用者剩餘點數。
+`reward=` 是當日簽到獎勵（點數為 `+N`，折價券為 `coupon:N%`）；`points=` 是網站右上角的使用者剩餘點數；`next=` 是該帳號下次簽到日（折價券為隔月 1 號）。
 
 GitHub Actions 每次排程結束後會上傳 artifact `litmedia-streaks-<run_id>`（含 `streaks.json` / `streaks.md`）。
 
@@ -280,13 +281,24 @@ CAPTCHA／裝置驗證，回寫就只會是 no-op，仍需重跑 `npm run auth` 
 
 ### 每日自動執行時段（三個台北時段）
 
-自 **2026 年 11 月 30 日 00:00（台北時間）** 起，暫停自動簽到及每日 04:50 的 Secret 設定檢查。兩個工作流程均可透過 GitHub Actions 手動執行。11 月 29 日是最後一個排程日。
+GitHub Actions 每天在下列台北時間時段自動執行（也可透過 **Run workflow** 手動啟動）：
 
 | 時段 | 執行方式 |
 | --- | --- |
 | 05:00–06:00 | 整點觸發後，隨機等待 0–59 分鐘再開始 |
 | 13:00–14:00 | 整點觸發後，隨機等待 0–59 分鐘再開始 |
 | 21:00–22:00 | 整點觸發後，隨機等待 0–59 分鐘再開始 |
+
+（cron 為 UTC `0 21 * * *`、`0 5 * * *`、`0 13 * * *`；05:00 台北時段對應前一個 UTC 日期。）
+
+### 折價券獎勵跳到隔月 1 號
+
+LitMedia 在 `get-web-sign-list`（`current_rewards_data[].type`）與 `web-checkin`（`data.type`）以 `type` 標示每日獎勵：`1` 為點數，`2` 為折價券（含第 7 天禮物盒，附 `discount_rate`／`discount_type`）。
+
+- **點數獎勵**：維持每日簽到節奏（下次簽到為隔天，台北時間）。
+- **折價券獎勵**：該帳號下次簽到跳到**隔月 1 號**（台北時間），本月剩餘的排程時段都會略過此帳號。
+
+`streaks.json` 每個帳號會記錄 `rewardType`、`discountRate`、`nextCheckinDate`（YYYY-MM-DD）。排程執行前，`scripts/checkin-gate.mjs` 會讀取 `results` 分支上已發布的 `streaks.json`，若今天（台北時間）早於該帳號的 `nextCheckinDate` 就略過；被略過的帳號會在摘要中保留該日期。手動 **Run workflow** 不受此限制，可隨時強制簽到。
 
 ### 每日簽到帳號
 

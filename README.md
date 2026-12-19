@@ -266,7 +266,7 @@ becomes a no-op and you still need `npm run auth` plus a fresh secret.
 
 ### Daily schedule (three Taipei windows)
 
-Automatic check-ins and the 04:50 secret-configuration check pause from **November 30, 2026 at 00:00 Asia/Taipei**. Both workflows remain available through **Run workflow**. The final scheduled check-in windows on November 29 are listed below.
+GitHub Actions runs every day in these Asia/Taipei windows (and can also be started manually):
 
 | Window (Taipei) | How it starts |
 | --- | --- |
@@ -274,7 +274,16 @@ Automatic check-ins and the 04:50 secret-configuration check pause from **Novemb
 | 13:00–14:00 | Fires on the hour, then waits a random 0–59 minutes |
 | 21:00–22:00 | Fires on the hour, then waits a random 0–59 minutes |
 
-The 05:00 Taipei slot falls on the preceding UTC date.
+(cron is UTC `0 21 * * *`, `0 5 * * *`, and `0 13 * * *`. The 05:00 Taipei slot falls on the preceding UTC date.)
+
+### Coupon rewards jump to the 1st of next month
+
+LitMedia marks each daily reward with `type` in both `get-web-sign-list` (`current_rewards_data[].type`) and `web-checkin` (`data.type`): `1` is points (點數) and `2` is a coupon (折價券, including the day-7 gift box, with `discount_rate` / `discount_type`).
+
+- **Points reward:** the next check-in stays on the daily schedule (next Taipei day).
+- **Coupon reward:** the next check-in for that account jumps to the **1st day of next month** (Asia/Taipei). The rest of the month's scheduled windows skip that account.
+
+Each account row in `streaks.json` records `rewardType`, `discountRate` and `nextCheckinDate` (YYYY-MM-DD). Before a scheduled run, `scripts/checkin-gate.mjs` reads the `streaks.json` published on the `results` branch and skips the account while today (Taipei) is earlier than its `nextCheckinDate`. Skipped accounts keep that date in the summary. Manual **Run workflow** runs bypass the gate, so a check-in can always be forced.
 
 ### Daily check-in accounts
 
@@ -300,10 +309,11 @@ Each successful or already-done check-in records LitMedia’s `continue_day` as 
 Logs also emit a desktop-parsable compact line, for example:
 
 ```text
-- #6 samafengtu: checked_in reward=+10 streak=4 points=2291
+- #6 samafengtu: checked_in reward=+10 streak=4 points=2291 next=2026-11-30
+- #4 fengwithting0831: checked_in reward=coupon:10% streak=5 points=895 next=2026-12-01
 ```
 
-`reward=` is the daily check-in tier. `points=` is the remaining user-point balance shown in the LitMedia header.
+`reward=` is the daily check-in tier (`+N` points, or `coupon:N%` for a 折價券). `points=` is the remaining user-point balance shown in the LitMedia header. `next=` is the next scheduled check-in date for that account (the 1st of next month after a coupon).
 
 Scheduled GitHub Actions runs upload artifact `litmedia-streaks-<run_id>` with the streak registry.
 

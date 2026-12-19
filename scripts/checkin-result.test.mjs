@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildCheckinRecord, formatCompactResultLine, buildStreaksMarkdown } from './checkin-result.mjs';
-import { interpretUserPoints } from './litmedia-checkin.mjs';
+import { interpretSignList, interpretUserPoints } from './litmedia-checkin.mjs';
 
 assert.equal(interpretUserPoints({ vip_times: 2291, free_times: 0 }), 2291);
 assert.equal(interpretUserPoints({ vip_times: 2000, free_times: 291 }), 2291);
@@ -18,6 +18,8 @@ assert.equal(interpretUserPoints({ credit: { credit: 2291 } }), 2291);
 assert.equal(interpretUserPoints(2291), 2291);
 assert.equal(interpretUserPoints(null), null);
 
+const taipeiNoon = (date) => new Date(`${date}T12:00:00+08:00`);
+
 const record = buildCheckinRecord({
   accountIndex: 6,
   accountLabel: 'samafengtu-checkin',
@@ -28,14 +30,82 @@ const record = buildCheckinRecord({
     pointsAwarded: 5,
     creditBalance: 2291,
     lastSignDay: '2026-09-05'
-  }
+  },
+  now: taipeiNoon('2026-09-05')
 });
 
 assert.equal(record.creditBalance, 2291);
+assert.equal(record.nextCheckinDate, '2026-09-06', 'points keep the daily cadence');
 assert.equal(
   formatCompactResultLine(record),
-  '- #6 samafengtu: already_done reward=+5 streak=4 points=2291'
+  '- #6 samafengtu: already_done reward=+5 streak=4 points=2291 next=2026-09-06'
 );
+
+// A coupon reward (type=2) jumps the next check-in to the 1st of next month.
+const couponRecord = buildCheckinRecord({
+  accountIndex: 4,
+  accountLabel: 'fengwithting0831-checkin (4)',
+  result: {
+    status: 'checked_in',
+    message: 'Daily check-in completed successfully.',
+    continueDay: 5,
+    rewardType: 'coupon',
+    discountRate: 10,
+    creditBalance: 895,
+    lastSignDay: '2026-12-19'
+  },
+  now: taipeiNoon('2026-12-19')
+});
+assert.equal(couponRecord.rewardType, 'coupon');
+assert.equal(couponRecord.discountRate, 10);
+assert.equal(couponRecord.nextCheckinDate, '2027-01-01');
+assert.equal(
+  formatCompactResultLine(couponRecord),
+  '- #4 fengwithting0831: checked_in reward=coupon:10% streak=5 points=895 next=2027-01-01'
+);
+
+// Failed runs do not schedule a jump; they retry on the next window.
+const failedRecord = buildCheckinRecord({
+  accountIndex: 4,
+  accountLabel: 'fengwithting0831-checkin (4)',
+  result: { status: 'failed', message: 'boom', rewardType: 'coupon', discountRate: 10 },
+  now: taipeiNoon('2026-12-19')
+});
+assert.equal(failedRecord.nextCheckinDate, null);
+
+// Sign-list: claimed coupon entry is today's reward.
+const couponSignList = interpretSignList({
+  code: 200,
+  data: {
+    continue_day: 1,
+    button_status: 3,
+    current_rewards_data: [
+      { day: 1, type: 2, points_num: 0, discount_rate: 5, singed_status: 2 },
+      { day: 2, type: 2, points_num: 0, discount_rate: 5, singed_status: 1 },
+      { day: 3, type: 2, points_num: 0, discount_rate: 10, singed_status: 0 }
+    ]
+  }
+});
+assert.equal(couponSignList.alreadyDone, true);
+assert.equal(couponSignList.todayRewardType, 'coupon');
+assert.equal(couponSignList.todayDiscountRate, 5);
+
+// Sign-list: active entry decides the upcoming reward before clicking.
+const pointsSignList = interpretSignList({
+  code: 200,
+  data: {
+    continue_day: 2,
+    button_status: 1,
+    current_rewards_data: [
+      { day: 2, type: 2, points_num: 0, discount_rate: 5, singed_status: 2 },
+      { day: 3, type: 1, points_num: 15, discount_rate: 0, singed_status: 1 }
+    ]
+  }
+});
+assert.equal(pointsSignList.alreadyDone, false);
+assert.equal(pointsSignList.available, true);
+assert.equal(pointsSignList.todayRewardType, 'points');
+assert.equal(pointsSignList.todayPoints, 15);
 
 const markdown = buildStreaksMarkdown({
   generatedAt: '2026-09-05T00:00:00.000Z',

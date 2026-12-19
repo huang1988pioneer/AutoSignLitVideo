@@ -78,6 +78,12 @@ function loadResultRows(dir) {
             ? Number(item.creditBalance)
             : null,
         lastSignDay: item.lastSignDay ?? null,
+        rewardType: item.rewardType ?? null,
+        discountRate:
+          item.discountRate != null && Number.isFinite(Number(item.discountRate))
+            ? Number(item.discountRate)
+            : null,
+        nextCheckinDate: item.nextCheckinDate ? String(item.nextCheckinDate) : null,
         finishedAt: item.finishedAt || null
       };
 

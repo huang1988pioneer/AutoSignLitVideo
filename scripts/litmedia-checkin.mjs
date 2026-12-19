@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { classifyRewardType } from './checkin-schedule.mjs';
 
 export const defaultTargetUrl = 'https://www.litmedia.ai/tw/app/litvideo/home/';
 export const checkinUrls = [
@@ -20,6 +21,9 @@ export const checkinUrls = [
  * @property {import('playwright').Locator} [button]
  * @property {number} [continueDay]
  * @property {number} [pointsAwarded]
+ * @property {'points' | 'coupon' | null} [rewardType] LitMedia reward `type`: 1 = points, 2 = coupon (折價券)
+ * @property {number} [discountRate] Coupon discount percentage when rewardType is `coupon`
+ * @property {number} [discountType] LitMedia coupon target: 1 = subscription, 2 = recharge
  * @property {string} [lastSignDay]
  * @property {number} [creditBalance]
  */
@@ -372,7 +376,8 @@ async function getDailyCheckinState(page, apiTracker) {
       message: formatAlreadyDoneMessage(signData),
       continueDay: signData.continueDay,
       lastSignDay: signData.lastSignDay,
-      pointsAwarded: signData.todayPoints
+      pointsAwarded: signData.todayPoints,
+      ...rewardFieldsFromSignData(signData)
     };
   }
 
@@ -389,7 +394,9 @@ async function getDailyCheckinState(page, apiTracker) {
           status: 'already_done',
           message: 'Already checked in or check-in state is visible.',
           continueDay: signData?.continueDay,
-          lastSignDay: signData?.lastSignDay
+          lastSignDay: signData?.lastSignDay,
+          pointsAwarded: signData?.todayPoints,
+          ...rewardFieldsFromSignData(signData)
         };
       }
     }
@@ -414,7 +421,8 @@ async function getDailyCheckinState(page, apiTracker) {
         button,
         continueDay: signData?.continueDay,
         lastSignDay: signData?.lastSignDay,
-        pointsAwarded: signData?.todayPoints
+        pointsAwarded: signData?.todayPoints,
+        ...rewardFieldsFromSignData(signData)
       };
     }
   }
@@ -424,7 +432,21 @@ async function getDailyCheckinState(page, apiTracker) {
     message: formatAlreadyDoneMessage(signData) || 'Check-in button is disabled; likely already checked in.',
     continueDay: signData?.continueDay,
     lastSignDay: signData?.lastSignDay,
-    pointsAwarded: signData?.todayPoints
+    pointsAwarded: signData?.todayPoints,
+    ...rewardFieldsFromSignData(signData)
+  };
+}
+
+/**
+ * Today's reward fields from a parsed sign-list, if the payload carried them.
+ * @param {ReturnType<typeof interpretSignList>} signData
+ */
+function rewardFieldsFromSignData(signData) {
+  if (!signData) return {};
+  return {
+    ...(signData.todayRewardType ? { rewardType: signData.todayRewardType } : {}),
+    ...(signData.todayDiscountRate != null ? { discountRate: signData.todayDiscountRate } : {}),
+    ...(signData.todayDiscountType != null ? { discountType: signData.todayDiscountType } : {})
   };
 }
 
@@ -456,7 +478,7 @@ async function findCheckinButtons(page) {
   return found;
 }
 
-function interpretSignList(payload) {
+export function interpretSignList(payload) {
   if (!payload || payload.code !== 200 || !payload.data) {
     return null;
   }
@@ -467,21 +489,21 @@ function interpretSignList(payload) {
   const buttonStatus = Number(data.button_status);
   const today = taipeiDateString();
   const signedToday = Boolean(lastSignDay && lastSignDay === today);
-  const rewards = Array.isArray(data.current_rewards_data) ? data.current_rewards_data : [];
-
-  // Prefer the reward entry matching continue_day / today's claimed day.
-  let todayPoints = null;
-  const current =
-    rewards.find((item) => Number(item.day) === continueDay) ||
-    rewards.find((item) => Number(item.singed_status) === 2) ||
-    null;
-  if (current && Number.isFinite(Number(current.points_num))) {
-    todayPoints = Number(current.points_num);
-  }
+  const rewards = Array.isArray(data.current_rewards_data)
+    ? data.current_rewards_data.map(parseRewardItem).filter(Boolean)
+    : [];
 
   // button_status=3 is the observed "already signed today" value.
   // last_sign_day matching Asia/Taipei today is the strongest confirmation.
   const alreadyDone = signedToday || buttonStatus === BUTTON_STATUS.ALREADY_DONE;
+
+  // Today's reward: the claimed entry when already signed, otherwise the active
+  // entry (`singed_status=1`) that the next check-in will claim.
+  const todayReward = pickTodayReward(rewards, { alreadyDone, continueDay });
+  const todayPoints = todayReward?.points ?? null;
+  const todayRewardType = todayReward?.rewardType ?? null;
+  const todayDiscountRate = todayReward?.discountRate ?? null;
+  const todayDiscountType = todayReward?.discountType ?? null;
 
   const available =
     !alreadyDone &&
@@ -495,11 +517,59 @@ function interpretSignList(payload) {
     lastSignDay,
     buttonStatus,
     todayPoints,
+    todayRewardType,
+    todayDiscountRate,
+    todayDiscountType,
     signedToday,
     alreadyDone,
     available,
     raw: data
   };
+}
+
+/**
+ * LitMedia reward entries: `{ day, type, points_num, discount_rate, discount_type, singed_status }`.
+ * `type=1` is points; `type=2` is a coupon (折價券), including the day-7 gift box.
+ * @param {any} item
+ */
+function parseRewardItem(item) {
+  if (!item || typeof item !== 'object') return null;
+  const day = Number(item.day);
+  const signedStatus = Number(item.singed_status);
+  return {
+    day: Number.isFinite(day) ? day : null,
+    type: Number.isFinite(Number(item.type)) ? Number(item.type) : null,
+    rewardType: classifyRewardType(item.type),
+    points: toNonNegativeNumber(item.points_num),
+    discountRate: toNonNegativeNumber(item.discount_rate),
+    discountType: toNonNegativeNumber(item.discount_type),
+    signedStatus: Number.isFinite(signedStatus) ? signedStatus : null
+  };
+}
+
+/**
+ * @param {Array<ReturnType<typeof parseRewardItem>>} rewards
+ * @param {{ alreadyDone: boolean, continueDay: number }} state
+ */
+function pickTodayReward(rewards, { alreadyDone, continueDay }) {
+  if (!rewards.length) return null;
+
+  if (alreadyDone) {
+    return (
+      rewards.find((item) => item.day === continueDay && (item.signedStatus === 2 || item.signedStatus === 3)) ||
+      rewards.find((item) => item.signedStatus === 2) ||
+      rewards.find((item) => item.signedStatus === 3) ||
+      rewards.find((item) => item.day === continueDay) ||
+      null
+    );
+  }
+
+  return (
+    rewards.find((item) => item.signedStatus === 1) ||
+    rewards.find((item) => item.day === continueDay + 1) ||
+    rewards.find((item) => item.day === continueDay) ||
+    null
+  );
 }
 
 function formatAlreadyDoneMessage(signData) {
@@ -511,7 +581,13 @@ function formatAlreadyDoneMessage(signData) {
   if (signData.continueDay) {
     parts.push(`Streak: ${signData.continueDay} day(s).`);
   }
-  if (signData.todayPoints != null) {
+  if (signData.todayRewardType === 'coupon') {
+    parts.push(
+      signData.todayDiscountRate != null
+        ? `Today's reward: ${signData.todayDiscountRate}% off coupon (折價券).`
+        : "Today's reward: coupon (折價券)."
+    );
+  } else if (signData.todayPoints != null) {
     parts.push(`Today's reward tier: +${signData.todayPoints}.`);
   }
   if (signData.lastSignDay) {
@@ -548,7 +624,10 @@ async function clickDailyCheckin(page, apiTracker, state) {
 
   const verified = await verifyCheckinSuccess(page, apiTracker, {
     creditBefore,
-    expectedPoints: state.pointsAwarded
+    expectedPoints: state.pointsAwarded,
+    expectedRewardType: state.rewardType,
+    expectedDiscountRate: state.discountRate,
+    expectedDiscountType: state.discountType
   });
 
   if (verified) {
@@ -573,7 +652,10 @@ async function clickDailyCheckin(page, apiTracker, state) {
     await retryState.button.click({ timeout: 10_000 }).catch(() => {});
     const second = await verifyCheckinSuccess(page, apiTracker, {
       creditBefore,
-      expectedPoints: retryState.pointsAwarded
+      expectedPoints: retryState.pointsAwarded,
+      expectedRewardType: retryState.rewardType,
+      expectedDiscountRate: retryState.discountRate,
+      expectedDiscountType: retryState.discountType
     });
     if (second) return second;
   }
@@ -587,12 +669,34 @@ async function clickDailyCheckin(page, apiTracker, state) {
 /**
  * @returns {Promise<CheckinResult | null>}
  */
-async function verifyCheckinSuccess(page, apiTracker, { creditBefore, expectedPoints }) {
+async function verifyCheckinSuccess(
+  page,
+  apiTracker,
+  {
+    creditBefore,
+    expectedPoints,
+    expectedRewardType,
+    expectedDiscountRate,
+    expectedDiscountType
+  }
+) {
+  const expectedReward = {
+    ...(expectedRewardType ? { rewardType: expectedRewardType } : {}),
+    ...(expectedDiscountRate != null ? { discountRate: expectedDiscountRate } : {}),
+    ...(expectedDiscountType != null ? { discountType: expectedDiscountType } : {})
+  };
+
   // Prefer the dedicated check-in API response when available.
   const checkinResponse = await apiTracker.waitFor('checkin', 12_000).catch(() => null);
   if (checkinResponse?.json) {
     const payload = checkinResponse.json;
     if (payload.code === 200) {
+      // `type`: 1 = points, 2 = coupon (折價券); coupons carry discount_rate / discount_type.
+      const rewardType = classifyRewardType(payload.data?.type) ?? expectedRewardType ?? undefined;
+      const discountRate =
+        toNonNegativeNumber(payload.data?.discount_rate) ?? expectedDiscountRate ?? undefined;
+      const discountType =
+        toNonNegativeNumber(payload.data?.discount_type) ?? expectedDiscountType ?? undefined;
       const points =
         Number(payload.data?.points_num ?? payload.data?.points ?? payload.data?.reward_points) ||
         expectedPoints ||
@@ -600,8 +704,18 @@ async function verifyCheckinSuccess(page, apiTracker, { creditBefore, expectedPo
       const creditAfter = await readCreditBalance(page, apiTracker);
       return {
         status: 'checked_in',
-        message: formatCheckedInMessage({ points, creditBefore, creditAfter, source: 'web-checkin API' }),
+        message: formatCheckedInMessage({
+          points,
+          rewardType,
+          discountRate,
+          creditBefore,
+          creditAfter,
+          source: 'web-checkin API'
+        }),
         pointsAwarded: points ?? undefined,
+        ...(rewardType ? { rewardType } : {}),
+        ...(discountRate != null ? { discountRate } : {}),
+        ...(discountType != null ? { discountType } : {}),
         creditBalance: creditAfter ?? undefined,
         continueDay: Number(payload.data?.continue_day) || undefined,
         lastSignDay: payload.data?.last_sign_day || taipeiDateString()
@@ -613,7 +727,8 @@ async function verifyCheckinSuccess(page, apiTracker, { creditBefore, expectedPo
       return {
         status: 'already_done',
         message: `Check-in API reports already completed: ${payload.msg}`,
-        pointsAwarded: expectedPoints ?? undefined
+        pointsAwarded: expectedPoints ?? undefined,
+        ...expectedReward
       };
     }
   }
@@ -625,15 +740,23 @@ async function verifyCheckinSuccess(page, apiTracker, { creditBefore, expectedPo
   const signData = interpretSignList(signList?.json);
   if (signData?.alreadyDone || signData?.signedToday) {
     const creditAfter = await readCreditBalance(page, apiTracker);
+    const rewardType = signData.todayRewardType ?? expectedRewardType ?? undefined;
+    const discountRate = signData.todayDiscountRate ?? expectedDiscountRate ?? undefined;
+    const discountType = signData.todayDiscountType ?? expectedDiscountType ?? undefined;
     return {
       status: 'checked_in',
       message: formatCheckedInMessage({
         points: expectedPoints ?? signData.todayPoints,
+        rewardType,
+        discountRate,
         creditBefore,
         creditAfter,
         source: 'sign-list verification'
       }),
       pointsAwarded: expectedPoints ?? signData.todayPoints ?? undefined,
+      ...(rewardType ? { rewardType } : {}),
+      ...(discountRate != null ? { discountRate } : {}),
+      ...(discountType != null ? { discountType } : {}),
       creditBalance: creditAfter ?? undefined,
       continueDay: signData.continueDay,
       lastSignDay: signData.lastSignDay
@@ -653,15 +776,25 @@ async function verifyCheckinSuccess(page, apiTracker, { creditBefore, expectedPo
         if (postState.status === 'enabled') continue;
       }
       const creditAfter = await readCreditBalance(page, apiTracker);
+      const toastReward = {
+        rewardType: postState.rewardType ?? expectedRewardType ?? undefined,
+        discountRate: postState.discountRate ?? expectedDiscountRate ?? undefined,
+        discountType: postState.discountType ?? expectedDiscountType ?? undefined
+      };
       return {
         status: 'checked_in',
         message: formatCheckedInMessage({
           points: expectedPoints,
+          rewardType: toastReward.rewardType,
+          discountRate: toastReward.discountRate,
           creditBefore,
           creditAfter,
           source: 'success toast'
         }),
         pointsAwarded: expectedPoints ?? undefined,
+        ...(toastReward.rewardType ? { rewardType: toastReward.rewardType } : {}),
+        ...(toastReward.discountRate != null ? { discountRate: toastReward.discountRate } : {}),
+        ...(toastReward.discountType != null ? { discountType: toastReward.discountType } : {}),
         creditBalance: creditAfter ?? undefined
       };
     }
@@ -670,15 +803,23 @@ async function verifyCheckinSuccess(page, apiTracker, { creditBefore, expectedPo
   const postState = await getDailyCheckinState(page, apiTracker);
   if (postState.status === 'already_done') {
     const creditAfter = await readCreditBalance(page, apiTracker);
+    const rewardType = postState.rewardType ?? expectedRewardType ?? undefined;
+    const discountRate = postState.discountRate ?? expectedDiscountRate ?? undefined;
+    const discountType = postState.discountType ?? expectedDiscountType ?? undefined;
     return {
       status: 'checked_in',
       message: formatCheckedInMessage({
         points: expectedPoints ?? postState.pointsAwarded,
+        rewardType,
+        discountRate,
         creditBefore,
         creditAfter,
         source: 'button disabled after click'
       }),
       pointsAwarded: expectedPoints ?? postState.pointsAwarded,
+      ...(rewardType ? { rewardType } : {}),
+      ...(discountRate != null ? { discountRate } : {}),
+      ...(discountType != null ? { discountType } : {}),
       creditBalance: creditAfter ?? undefined,
       continueDay: postState.continueDay,
       lastSignDay: postState.lastSignDay
@@ -708,9 +849,15 @@ async function verifyCheckinSuccess(page, apiTracker, { creditBefore, expectedPo
   return null;
 }
 
-function formatCheckedInMessage({ points, creditBefore, creditAfter, source }) {
+function formatCheckedInMessage({ points, rewardType, discountRate, creditBefore, creditAfter, source }) {
   const parts = ['Daily check-in completed successfully.'];
-  if (points != null) {
+  if (rewardType === 'coupon') {
+    parts.push(
+      discountRate != null
+        ? `Reward: ${discountRate}% off coupon (折價券).`
+        : 'Reward: coupon (折價券).'
+    );
+  } else if (points != null) {
     parts.push(`Reward: +${points} points.`);
   }
   if (creditBefore != null && creditAfter != null) {
