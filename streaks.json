@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-25T01:24:37.354Z",
+  "generatedAt": "2026-12-25T13:04:28.916Z",
   "accountCount": 23,
   "scheduledAccountCount": 23,
   "streakReportedCount": 0,
@@ -18,7 +18,7 @@
       "rewardType": null,
       "discountRate": null,
       "nextCheckinDate": null,
-      "finishedAt": "2026-12-25T01:19:05.743Z"
+      "finishedAt": "2026-12-25T12:59:57.714Z"
     },
     {
       "account": 2,
@@ -31,7 +31,7 @@
       "rewardType": null,
       "discountRate": null,
       "nextCheckinDate": null,
-      "finishedAt": "2026-12-25T01:19:24.213Z"
+      "finishedAt": "2026-12-25T13:00:06.773Z"
     },
     {
       "account": 3,
@@ -44,7 +44,7 @@
       "rewardType": null,
       "discountRate": null,
       "nextCheckinDate": null,
-      "finishedAt": "2026-12-25T01:20:09.683Z"
+      "finishedAt": "2026-12-25T13:00:27.467Z"
     },
     {
       "account": 4,
@@ -57,7 +57,7 @@
       "rewardType": null,
       "discountRate": null,
       "nextCheckinDate": null,
-      "finishedAt": "2026-12-25T01:19:32.176Z"
+      "finishedAt": "2026-12-25T13:01:05.609Z"
     },
     {
       "account": 5,
@@ -70,7 +70,7 @@
       "rewardType": null,
       "discountRate": null,
       "nextCheckinDate": null,
-      "finishedAt": "2026-12-25T01:20:18.695Z"
+      "finishedAt": "2026-12-25T13:00:55.422Z"
     },
     {
       "account": 6,
@@ -83,7 +83,7 @@
       "rewardType": null,
       "discountRate": null,
       "nextCheckinDate": null,
-      "finishedAt": "2026-12-25T01:21:19.642Z"
+      "finishedAt": "2026-12-25T13:00:42.187Z"
     },
     {
       "account": 7,
@@ -96,7 +96,7 @@
       "rewardType": null,
       "discountRate": null,
       "nextCheckinDate": null,
-      "finishedAt": "2026-12-25T01:20:06.670Z"
+      "finishedAt": "2026-12-25T13:00:55.376Z"
     },
     {
       "account": 8,
@@ -109,7 +109,7 @@
       "rewardType": null,
       "discountRate": null,
       "nextCheckinDate": null,
-      "finishedAt": "2026-12-25T01:22:02.613Z"
+      "finishedAt": "2026-12-25T13:02:37.116Z"
     },
     {
       "account": 9,
@@ -122,7 +122,7 @@
       "rewardType": null,
       "discountRate": null,
       "nextCheckinDate": null,
-      "finishedAt": "2026-12-25T01:20:46.515Z"
+      "finishedAt": "2026-12-25T13:01:06.554Z"
     },
     {
       "account": 10,
@@ -135,7 +135,7 @@
       "rewardType": null,
       "discountRate": null,
       "nextCheckinDate": null,
-      "finishedAt": "2026-12-25T01:21:24.513Z"
+      "finishedAt": "2026-12-25T13:01:44.805Z"
     },
     {
       "account": 11,
@@ -148,7 +148,7 @@
       "rewardType": null,
       "discountRate": null,
       "nextCheckinDate": null,
-      "finishedAt": "2026-12-25T01:21:13.300Z"
+      "finishedAt": "2026-12-25T13:01:55.621Z"
     },
     {
       "account": 12,
@@ -161,7 +161,7 @@
       "rewardType": null,
       "discountRate": null,
       "nextCheckinDate": null,
-      "finishedAt": "2026-12-25T01:21:19.101Z"
+      "finishedAt": "2026-12-25T13:02:06.506Z"
     },
     {
       "account": 13,
@@ -174,7 +174,7 @@
       "rewardType": null,
       "discountRate": null,
       "nextCheckinDate": null,
-      "finishedAt": "2026-12-25T01:20:59.708Z"
+      "finishedAt": "2026-12-25T13:02:02.433Z"
     },
     {
       "account": 14,
@@ -187,7 +187,7 @@
       "rewardType": null,
       "discountRate": null,
       "nextCheckinDate": null,
-      "finishedAt": "2026-12-25T01:21:31.907Z"
+      "finishedAt": "2026-12-25T13:02:07.336Z"
     },
     {
       "account": 15,
@@ -200,7 +200,7 @@
       "rewardType": null,
       "discountRate": null,
       "nextCheckinDate": null,
-      "finishedAt": "2026-12-25T01:21:37.120Z"
+      "finishedAt": "2026-12-25T13:02:52.189Z"
     },
     {
       "account": 16,
@@ -213,7 +213,7 @@
       "rewardType": null,
       "discountRate": null,
       "nextCheckinDate": null,
-      "finishedAt": "2026-12-25T01:21:41.725Z"
+      "finishedAt": "2026-12-25T13:02:24.529Z"
     },
     {
       "account": 17,
@@ -226,7 +226,7 @@
       "rewardType": null,
       "discountRate": null,
       "nextCheckinDate": null,
-      "finishedAt": "2026-12-25T01:22:28.347Z"
+      "finishedAt": "2026-12-25T13:02:28.552Z"
     },
     {
       "account": 18,
@@ -239,7 +239,7 @@
       "rewardType": null,
       "discountRate": null,
       "nextCheckinDate": null,
-      "finishedAt": "2026-12-25T01:21:52.651Z"
+      "finishedAt": "2026-12-25T13:03:57.273Z"
     },
     {
       "account": 19,
@@ -252,7 +252,7 @@
       "rewardType": null,
       "discountRate": null,
       "nextCheckinDate": null,
-      "finishedAt": "2026-12-25T01:23:42.662Z"
+      "finishedAt": "2026-12-25T13:03:05.243Z"
     },
     {
       "account": 20,
@@ -265,7 +265,7 @@
       "rewardType": null,
       "discountRate": null,
       "nextCheckinDate": null,
-      "finishedAt": "2026-12-25T01:22:11.692Z"
+      "finishedAt": "2026-12-25T13:04:15.377Z"
     },
     {
       "account": 21,
@@ -278,7 +278,7 @@
       "rewardType": null,
       "discountRate": null,
       "nextCheckinDate": null,
-      "finishedAt": "2026-12-25T01:24:09.533Z"
+      "finishedAt": "2026-12-25T13:03:09.333Z"
     },
     {
       "account": 22,
@@ -291,7 +291,7 @@
       "rewardType": null,
       "discountRate": null,
       "nextCheckinDate": null,
-      "finishedAt": "2026-12-25T01:21:31.290Z"
+      "finishedAt": "2026-12-25T13:02:28.022Z"
     },
     {
       "account": 33,
@@ -304,7 +304,7 @@
       "rewardType": null,
       "discountRate": null,
       "nextCheckinDate": null,
-      "finishedAt": "2026-12-25T01:21:38.589Z"
+      "finishedAt": "2026-12-25T13:02:36.678Z"
     }
   ]
 }
