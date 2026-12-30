@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-30T09:05:25.672Z",
-  "accountCount": 20,
+  "generatedAt": "2026-12-30T10:05:23.604Z",
+  "accountCount": 23,
   "scheduledAccountCount": 23,
-  "streakReportedCount": 1,
-  "totalStreakDays": 7,
-  "pointsReportedCount": 1,
-  "totalPoints": 1055,
+  "streakReportedCount": 3,
+  "totalStreakDays": 19,
+  "pointsReportedCount": 3,
+  "totalPoints": 2989,
   "accounts": [
     {
       "account": 1,
@@ -18,33 +18,33 @@
       "rewardType": null,
       "discountRate": null,
       "nextCheckinDate": "2026-12-31",
-      "finishedAt": "2026-12-30T09:03:04.740Z"
+      "finishedAt": "2026-12-30T10:00:26.943Z"
     },
     {
       "account": 2,
       "label": "fengtusama-checkin (2)",
-      "status": "failed",
-      "streakDays": null,
-      "lastSignDay": null,
+      "status": "already_done",
+      "streakDays": 7,
+      "lastSignDay": "2026-12-30",
       "pointsAwarded": null,
-      "creditBalance": null,
+      "creditBalance": 1084,
       "rewardType": null,
       "discountRate": null,
-      "nextCheckinDate": null,
-      "finishedAt": "2026-12-30T09:01:45.446Z"
+      "nextCheckinDate": "2026-12-31",
+      "finishedAt": "2026-12-30T10:00:35.881Z"
     },
     {
       "account": 3,
       "label": "tushenbyfengbro-checkin (3)",
-      "status": "failed",
-      "streakDays": null,
-      "lastSignDay": null,
+      "status": "already_done",
+      "streakDays": 5,
+      "lastSignDay": "2026-12-30",
       "pointsAwarded": null,
-      "creditBalance": null,
+      "creditBalance": 850,
       "rewardType": null,
       "discountRate": null,
-      "nextCheckinDate": null,
-      "finishedAt": "2026-12-30T09:02:02.486Z"
+      "nextCheckinDate": "2026-12-31",
+      "finishedAt": "2026-12-30T10:00:31.253Z"
     },
     {
       "account": 4,
@@ -57,7 +57,7 @@
       "rewardType": null,
       "discountRate": null,
       "nextCheckinDate": null,
-      "finishedAt": "2026-12-30T09:04:17.847Z"
+      "finishedAt": "2026-12-30T10:01:13.237Z"
     },
     {
       "account": 5,
@@ -70,7 +70,7 @@
       "rewardType": null,
       "discountRate": null,
       "nextCheckinDate": null,
-      "finishedAt": "2026-12-30T09:04:22.330Z"
+      "finishedAt": "2026-12-30T10:01:13.958Z"
     },
     {
       "account": 6,
@@ -83,7 +83,7 @@
       "rewardType": null,
       "discountRate": null,
       "nextCheckinDate": null,
-      "finishedAt": "2026-12-30T09:02:56.007Z"
+      "finishedAt": "2026-12-30T10:01:28.848Z"
     },
     {
       "account": 7,
@@ -96,7 +96,7 @@
       "rewardType": null,
       "discountRate": null,
       "nextCheckinDate": null,
-      "finishedAt": "2026-12-30T09:02:32.391Z"
+      "finishedAt": "2026-12-30T10:01:41.247Z"
     },
     {
       "account": 8,
@@ -109,7 +109,7 @@
       "rewardType": null,
       "discountRate": null,
       "nextCheckinDate": null,
-      "finishedAt": "2026-12-30T09:03:03.727Z"
+      "finishedAt": "2026-12-30T10:01:57.428Z"
     },
     {
       "account": 9,
@@ -122,7 +122,7 @@
       "rewardType": null,
       "discountRate": null,
       "nextCheckinDate": null,
-      "finishedAt": "2026-12-30T09:02:45.572Z"
+      "finishedAt": "2026-12-30T10:01:47.641Z"
     },
     {
       "account": 10,
@@ -135,7 +135,20 @@
       "rewardType": null,
       "discountRate": null,
       "nextCheckinDate": null,
-      "finishedAt": "2026-12-30T09:02:58.191Z"
+      "finishedAt": "2026-12-30T10:03:22.970Z"
+    },
+    {
+      "account": 11,
+      "label": "flottojackpoteng-checkin (11)",
+      "status": "failed",
+      "streakDays": null,
+      "lastSignDay": null,
+      "pointsAwarded": null,
+      "creditBalance": null,
+      "rewardType": null,
+      "discountRate": null,
+      "nextCheckinDate": null,
+      "finishedAt": "2026-12-30T10:02:05.870Z"
     },
     {
       "account": 12,
@@ -148,7 +161,20 @@
       "rewardType": null,
       "discountRate": null,
       "nextCheckinDate": null,
-      "finishedAt": "2026-12-30T09:03:19.125Z"
+      "finishedAt": "2026-12-30T10:02:32.585Z"
+    },
+    {
+      "account": 13,
+      "label": "chbondg2-checkin (13)",
+      "status": "failed",
+      "streakDays": null,
+      "lastSignDay": null,
+      "pointsAwarded": null,
+      "creditBalance": null,
+      "rewardType": null,
+      "discountRate": null,
+      "nextCheckinDate": null,
+      "finishedAt": "2026-12-30T10:02:55.194Z"
     },
     {
       "account": 14,
@@ -161,7 +187,7 @@
       "rewardType": null,
       "discountRate": null,
       "nextCheckinDate": null,
-      "finishedAt": "2026-12-30T09:03:16.705Z"
+      "finishedAt": "2026-12-30T10:02:36.439Z"
     },
     {
       "account": 15,
@@ -174,7 +200,7 @@
       "rewardType": null,
       "discountRate": null,
       "nextCheckinDate": null,
-      "finishedAt": "2026-12-30T09:03:36.283Z"
+      "finishedAt": "2026-12-30T10:03:10.945Z"
     },
     {
       "account": 16,
@@ -187,7 +213,7 @@
       "rewardType": null,
       "discountRate": null,
       "nextCheckinDate": null,
-      "finishedAt": "2026-12-30T09:04:04.815Z"
+      "finishedAt": "2026-12-30T10:03:04.593Z"
     },
     {
       "account": 17,
@@ -200,7 +226,20 @@
       "rewardType": null,
       "discountRate": null,
       "nextCheckinDate": null,
-      "finishedAt": "2026-12-30T09:03:42.746Z"
+      "finishedAt": "2026-12-30T10:03:14.337Z"
+    },
+    {
+      "account": 18,
+      "label": "fengfence_mailfence-checkin (18)",
+      "status": "failed",
+      "streakDays": null,
+      "lastSignDay": null,
+      "pointsAwarded": null,
+      "creditBalance": null,
+      "rewardType": null,
+      "discountRate": null,
+      "nextCheckinDate": null,
+      "finishedAt": "2026-12-30T10:03:19.729Z"
     },
     {
       "account": 19,
@@ -213,7 +252,7 @@
       "rewardType": null,
       "discountRate": null,
       "nextCheckinDate": null,
-      "finishedAt": "2026-12-30T09:04:20.564Z"
+      "finishedAt": "2026-12-30T10:03:31.544Z"
     },
     {
       "account": 20,
@@ -226,7 +265,7 @@
       "rewardType": null,
       "discountRate": null,
       "nextCheckinDate": null,
-      "finishedAt": "2026-12-30T09:04:46.932Z"
+      "finishedAt": "2026-12-30T10:03:37.670Z"
     },
     {
       "account": 21,
@@ -239,7 +278,7 @@
       "rewardType": null,
       "discountRate": null,
       "nextCheckinDate": null,
-      "finishedAt": "2026-12-30T09:04:30.437Z"
+      "finishedAt": "2026-12-30T10:05:08.335Z"
     },
     {
       "account": 22,
@@ -252,7 +291,7 @@
       "rewardType": null,
       "discountRate": null,
       "nextCheckinDate": null,
-      "finishedAt": "2026-12-30T09:03:53.723Z"
+      "finishedAt": "2026-12-30T10:04:22.609Z"
     },
     {
       "account": 33,
@@ -265,7 +304,7 @@
       "rewardType": null,
       "discountRate": null,
       "nextCheckinDate": null,
-      "finishedAt": "2026-12-30T09:04:23.038Z"
+      "finishedAt": "2026-12-30T10:03:21.563Z"
     }
   ]
 }
