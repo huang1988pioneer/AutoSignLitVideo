@@ -465,9 +465,10 @@ public partial class MainWindow : Window
         try
         {
             var clipboard = Clipboard ?? throw new InvalidOperationException("剪貼簿無法使用。");
-            var encoded = Convert.ToBase64String(await File.ReadAllBytesAsync(state));
+            // gzip + base64 keeps the value under GitHub's 48 KB secret limit.
+            var encoded = StorageStateSecret.Encode(await File.ReadAllBytesAsync(state));
             await clipboard.SetTextAsync(encoded);
-            StatusText.Text = $"已複製 Base64。請開啟 Secrets 頁面，貼入 {name}。";
+            StatusText.Text = $"已複製 Base64（gzip 壓縮，{encoded.Length:N0} 字元）。請開啟 Secrets 頁面，貼入 {name}。";
         }
         catch (Exception ex) { StatusText.Text = $"無法複製 Base64：{ex.Message}"; }
     }
@@ -494,11 +495,14 @@ public partial class MainWindow : Window
         RefreshAccountState();
         try
         {
-            var encoded = Convert.ToBase64String(await File.ReadAllBytesAsync(state));
+            var encoded = StorageStateSecret.Encode(await File.ReadAllBytesAsync(state));
+            if (StorageStateSecret.IsTooLarge(encoded))
+                throw new InvalidOperationException(
+                    $"壓縮後的 Secret 為 {encoded.Length:N0} 字元，仍超過 GitHub 的 48 KB 上限。");
             if (Clipboard is { } clipboard) await clipboard.SetTextAsync(encoded);
-            StatusText.Text = $"正在寫入 GitHub Actions Secret：{name}。";
+            StatusText.Text = $"正在寫入 GitHub Actions Secret：{name}（{encoded.Length:N0} 字元）。";
             await _github.SetActionsSecretAsync(GitHubActionsService.Repository, name, encoded);
-            StatusText.Text = $"已寫入 GitHub Actions Secret：{name}。";
+            StatusText.Text = $"已寫入 GitHub Actions Secret：{name}（gzip+base64，{encoded.Length:N0} 字元）。";
         }
         catch (Exception ex)
         {

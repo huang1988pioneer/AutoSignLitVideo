@@ -164,19 +164,34 @@ not require the current working directory to be a Git checkout. It uses
 `LITMEDIA_GITHUB_REPOSITORY` to an `owner/repository` value before launching the
 desktop app.
 
-Convert the storage state file to base64:
+GitHub Actions caps a single secret at **48 KB**. A raw storage state is easily
+40–50 KB (it includes third-party tracking cookies and LitMedia's own
+`localStorage`), and plain base64 inflates it by another 33%, which makes
+GitHub reject the secret with `422 Value is too large`. Every value produced by
+this repo is therefore **gzip-compressed, then base64-encoded** (about 12–16 KB).
+The workflow scripts decode both gzip+base64 and legacy plain-base64 secrets,
+so existing secrets keep working until they are rewritten.
 
-```powershell
-[Convert]::ToBase64String([IO.File]::ReadAllBytes("auth/litmedia.storageState.json")) | Set-Clipboard
-```
-
-Or use the helper command to validate the JSON and copy the GitHub Secret value automatically:
+Copy the GitHub Secret value (gzip+base64) automatically:
 
 ```powershell
 cmd /c npm run secret -- 1
 ```
 
 The number maps to both the local storage file and the secret name. For example, `1` reads `auth/account-1.storageState.json` and copies the value for `LITMEDIA_STORAGE_STATE_BASE64_1`; `33` reads `auth/account-33.storageState.json` and copies the value for `LITMEDIA_STORAGE_STATE_BASE64_33`.
+
+<details>
+<summary>Manual PowerShell equivalent (gzip+base64)</summary>
+
+```powershell
+$raw = [IO.File]::ReadAllBytes("auth/account-1.storageState.json")
+$ms = New-Object IO.MemoryStream
+$gz = New-Object IO.Compression.GZipStream($ms, [IO.Compression.CompressionLevel]::Optimal, $true)
+$gz.Write($raw, 0, $raw.Length); $gz.Dispose()
+[Convert]::ToBase64String($ms.ToArray()) | Set-Clipboard
+```
+
+</details>
 
 Create a numbered repository secret for each account you use in the daily workflow (1–22 and 33).
 

@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
+import { decodeStorageStateSecret, encodeStorageStateSecret } from './storage-state-secret.mjs';
 
 /**
  * Roll the saved Playwright storage state forward.
@@ -358,7 +359,7 @@ async function main(argv) {
   /** @type {StorageState | null} */
   let previous = null;
   if (secretValue) {
-    previous = parseStorageState(Buffer.from(secretValue, 'base64').toString('utf8'), secretName);
+    previous = parseStorageState(decodeStorageStateSecret(secretValue).toString('utf8'), secretName);
   } else if (hasLocalFile) {
     previous = parseStorageState(await readFile(localPath, 'utf8'), localPath);
   }
@@ -401,7 +402,7 @@ async function main(argv) {
     } else {
       setGitHubSecret({
         name: secretName,
-        value: Buffer.from(serialized, 'utf8').toString('base64'),
+        value: encodeStorageStateSecret(serialized),
         repo,
         token
       });

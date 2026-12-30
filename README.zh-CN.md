@@ -184,19 +184,28 @@ repository。預設使用 `huang1988pioneer/AutoSignLitVideo`；若要使用 for
 請在啟動桌面程式前設定 `LITMEDIA_GITHUB_REPOSITORY` 為
 `owner/repository`。
 
-將 storage state 轉成 base64：
+GitHub Actions 單一 Secret 上限是 **48 KB**。原始 storage state 往往就有 40–50 KB（含第三方追蹤 cookie 與 LitMedia 自己的 `localStorage`），再轉成純 base64 會膨脹約 33%，因此 GitHub 會回 `422 Value is too large`。本專案產生的 Secret 值一律先 **gzip 壓縮再 base64 編碼**（約 12–16 KB）。工作流程腳本同時支援 gzip+base64 與舊版純 base64，既有 Secret 可繼續使用直到下次覆寫。
 
-```powershell
-[Convert]::ToBase64String([IO.File]::ReadAllBytes("auth/litmedia.storageState.json")) | Set-Clipboard
-```
-
-或使用輔助指令：驗證 JSON 並自動複製 GitHub Secret 值：
+使用輔助指令：驗證 JSON 並自動複製 GitHub Secret 值（gzip+base64）：
 
 ```powershell
 cmd /c npm run secret -- 1
 ```
 
 編號會同時對應本機檔案與 Secret 名稱。例如 `1` 讀取 `auth/account-1.storageState.json`，並複製 `LITMEDIA_STORAGE_STATE_BASE64_1` 的值；`33` 則對應 `auth/account-33.storageState.json` 與 `LITMEDIA_STORAGE_STATE_BASE64_33`。
+
+<details>
+<summary>手動 PowerShell 等價寫法（gzip+base64）</summary>
+
+```powershell
+$raw = [IO.File]::ReadAllBytes("auth/account-1.storageState.json")
+$ms = New-Object IO.MemoryStream
+$gz = New-Object IO.Compression.GZipStream($ms, [IO.Compression.CompressionLevel]::Optimal, $true)
+$gz.Write($raw, 0, $raw.Length); $gz.Dispose()
+[Convert]::ToBase64String($ms.ToArray()) | Set-Clipboard
+```
+
+</details>
 
 請為參與每日簽到的帳號（1～22、33）建立對應的倉庫 Secret。
 

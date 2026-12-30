@@ -1,5 +1,10 @@
 import { readFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
+import {
+  GITHUB_SECRET_MAX_BYTES,
+  checkSecretSize,
+  encodeStorageStateSecret
+} from './storage-state-secret.mjs';
 
 const accountIndex = process.argv[2];
 const statePath = process.argv[3] ?? process.env.LITMEDIA_STORAGE_STATE_PATH ?? defaultStatePath(accountIndex);
@@ -13,10 +18,17 @@ const raw = await readFile(statePath, 'utf8').catch((error) => {
 
 validateStorageState(raw, statePath);
 
-const base64 = Buffer.from(raw, 'utf8').toString('base64');
+// gzip + base64 keeps the value well under GitHub's 48 KB secret limit.
+const base64 = encodeStorageStateSecret(raw);
+const size = checkSecretSize(base64);
+if (size.tooLarge) {
+  throw new Error(
+    `Encoded secret is ${size.bytes} bytes, above GitHub's ${GITHUB_SECRET_MAX_BYTES}-byte limit.`
+  );
+}
 await copyToClipboard(base64);
 
-console.log(`Copied ${secretName} value to clipboard.`);
+console.log(`Copied ${secretName} value to clipboard (gzip+base64, ${size.bytes} bytes).`);
 console.log(`Paste it into GitHub repository Secret: ${secretName}`);
 console.log(`Source file: ${statePath}`);
 

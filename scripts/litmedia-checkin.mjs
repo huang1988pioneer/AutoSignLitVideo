@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { classifyRewardType } from './checkin-schedule.mjs';
+import { decodeStorageStateSecret } from './storage-state-secret.mjs';
 
 export const defaultTargetUrl = 'https://www.litmedia.ai/tw/app/litvideo/home/';
 export const checkinUrls = [
@@ -109,7 +110,8 @@ async function resolveStorageState({ accountIndex, storageStateBase64, storageSt
   if (storageStateBase64) {
     const runtimeDir = process.env.RUNNER_TEMP ?? tmpdir();
     const decodedPath = join(runtimeDir, `litmedia-${accountIndex ?? 'single'}.storageState.json`);
-    await writeFile(decodedPath, Buffer.from(storageStateBase64, 'base64'));
+    // Accepts both gzip+base64 and the legacy plain-base64 secret format.
+    await writeFile(decodedPath, decodeStorageStateSecret(storageStateBase64));
     return decodedPath;
   }
 
