@@ -107,6 +107,90 @@ assert.equal(pointsSignList.available, true);
 assert.equal(pointsSignList.todayRewardType, 'points');
 assert.equal(pointsSignList.todayPoints, 15);
 
+// 2026-11 7-day check-in schema: claimable day -> available with that day's reward.
+const webSignDays = (overrides = {}) => [
+  { day: 1, status: 'claimed', reward: { type: 1, points_num: 20, bonus_points: 0 } },
+  { day: 2, status: 'claimable', reward: { type: 1, points_num: 5, bonus_points: 0 } },
+  ...[3, 4, 5, 6].map((day) => ({
+    day,
+    status: 'unclaimed',
+    reward: { type: 1, points_num: 5, bonus_points: 0 }
+  })),
+  { day: 7, status: 'unclaimed', reward: { type: 2, points_num: 0, discount_rate: 10, discount_type: 2 } }
+].map((item) => ({ ...item, ...(overrides[item.day] ?? {}) }));
+
+const claimableWebSignList = interpretSignList({
+  code: 200,
+  data: {
+    member_state: 'free',
+    status: 'claimable',
+    day: 2,
+    week: 1,
+    streak_days: 1,
+    remaining_days: 6,
+    days: webSignDays(),
+    claimed_points: 20,
+    claimed_coupons: 0,
+    coupon_pending: false
+  }
+});
+assert.equal(claimableWebSignList.alreadyDone, false);
+assert.equal(claimableWebSignList.available, true);
+assert.equal(claimableWebSignList.todayRewardType, 'points');
+assert.equal(claimableWebSignList.todayPoints, 5);
+assert.equal(claimableWebSignList.continueDay, 1);
+
+// Claimed today -> already done; the claimed day's reward type drives the coupon jump.
+const claimedWebSignList = interpretSignList({
+  code: 200,
+  data: {
+    member_state: 'free',
+    status: 'claimed',
+    day: 7,
+    week: 1,
+    streak_days: 7,
+    remaining_days: 1,
+    days: webSignDays({ 2: { status: 'claimed' }, 7: { status: 'claimed' } }),
+    claimed_points: 45,
+    claimed_coupons: 1,
+    coupon_pending: false
+  }
+});
+assert.equal(claimedWebSignList.alreadyDone, true);
+assert.equal(claimedWebSignList.available, false);
+assert.equal(claimedWebSignList.todayRewardType, 'coupon');
+assert.equal(claimedWebSignList.todayDiscountRate, 10);
+assert.match(claimedWebSignList.lastSignDay, /^\d{4}-\d{2}-\d{2}$/);
+
+// Cycle finished (day 8, status ended): nothing to claim today, no reward jump.
+const endedWebSignList = interpretSignList({
+  code: 200,
+  data: {
+    member_state: 'free',
+    status: 'ended',
+    day: 8,
+    week: 1,
+    streak_days: 0,
+    remaining_days: 0,
+    days: webSignDays({ 2: { status: 'claimed' }, 3: { status: 'claimed' }, 4: { status: 'claimed' }, 5: { status: 'claimed' }, 6: { status: 'claimed' }, 7: { status: 'claimed' } }),
+    claimed_points: 60,
+    claimed_coupons: 1,
+    coupon_pending: false
+  }
+});
+assert.equal(endedWebSignList.alreadyDone, true);
+assert.equal(endedWebSignList.todayRewardType, null);
+assert.equal(endedWebSignList.todayPoints, null);
+
+// Logged out / IP limited states.
+const loginWebSignList = interpretSignList({ code: 200, data: { status: 'login', days: [] } });
+assert.equal(loginWebSignList.loginRequired, true);
+assert.equal(loginWebSignList.alreadyDone, false);
+assert.equal(loginWebSignList.available, false);
+const limitedWebSignList = interpretSignList({ code: 200, data: { status: 'ip_limited', days: [] } });
+assert.equal(limitedWebSignList.blocked, true);
+assert.equal(limitedWebSignList.available, false);
+
 const markdown = buildStreaksMarkdown({
   generatedAt: '2026-09-05T00:00:00.000Z',
   accountCount: 1,

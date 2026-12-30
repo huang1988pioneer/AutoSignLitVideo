@@ -37,6 +37,13 @@ const TEXTS = {
   loginHints: /登入|登錄|sign\s*in|log\s*in|註冊/i
 };
 
+// The 7-day check-in popup (2026-11 redesign) has no stable heading: the title
+// switches between "7 天新人福利" and "會員簽到福利". Detect it by its content.
+const CHECKIN_PANEL_MARKERS = /第\s*1\s*天|開啟盲盒|領取規則|已領取|剩餘\s*\d+\s*天/;
+
+// Buttons inside the popup that must never be mistaken for the claim button.
+const NON_CLAIM_BUTTON_TEXT = /領取規則|我的獎勵|訂閱|登入|關閉|規則/;
+
 // API button_status values observed from get-web-sign-list.
 const BUTTON_STATUS = {
   AVAILABLE: 1,
@@ -214,6 +221,24 @@ function giftIconLocator(page) {
   );
 }
 
+function headerCheckinTrigger(page) {
+  // New 7-day check-in UI: an icon-only popover trigger in the header, next to
+  // the coupons button. It only renders while the check-in is not finished.
+  return page.locator('header button[aria-haspopup="dialog"]:not([aria-label])');
+}
+
+async function visibleCheckinPanel(page) {
+  const dialogs = page.locator('[role="dialog"], dialog');
+  const count = await dialogs.count().catch(() => 0);
+  for (let i = 0; i < count; i += 1) {
+    const dialog = dialogs.nth(i);
+    if (!(await dialog.isVisible().catch(() => false))) continue;
+    const text = await dialog.innerText().catch(() => '');
+    if (CHECKIN_PANEL_MARKERS.test(text)) return dialog;
+  }
+  return null;
+}
+
 async function dismissOverlays(page) {
   // Only dismiss known top banners; avoid generic "close" which can hit the reward dialog.
   const bannerClose = page.getByRole('button', { name: '關閉頂部橫幅' });
@@ -227,18 +252,28 @@ async function dismissOverlays(page) {
 }
 
 async function waitForAppShell(page) {
-  // Gift icon hydrates a few seconds after first paint; user menu appears earlier.
+  // The check-in trigger hydrates a few seconds after first paint; user menu appears earlier.
   const gift = giftIconLocator(page).first();
+  const trigger = headerCheckinTrigger(page).first();
   const userMenu = page.getByRole('button', { name: /user menu/i }).first();
 
   await Promise.race([
     gift.waitFor({ state: 'visible', timeout: 25_000 }),
+    trigger.waitFor({ state: 'visible', timeout: 25_000 }),
     userMenu.waitFor({ state: 'visible', timeout: 25_000 }),
     page.waitForTimeout(12_000)
   ]).catch(() => {});
 
-  // Prefer waiting for the gift trigger itself when the account is logged in.
-  await gift.waitFor({ state: 'visible', timeout: 12_000 }).catch(() => {});
+  // Give the check-in trigger a short grace period when the menu already showed up.
+  if (
+    !(await gift.isVisible().catch(() => false)) &&
+    !(await trigger.isVisible().catch(() => false))
+  ) {
+    await Promise.race([
+      gift.waitFor({ state: 'visible', timeout: 5_000 }),
+      trigger.waitFor({ state: 'visible', timeout: 5_000 })
+    ]).catch(() => {});
+  }
 }
 
 async function ensureLoggedIn(page, apiTracker) {
@@ -278,9 +313,16 @@ async function openRewardPanelIfNeeded(page, apiTracker) {
   const heading = page.getByRole('heading', { name: TEXTS.rewardHeading }).first();
   const headingText = page.getByText(TEXTS.rewardHeading, { exact: true }).first();
 
-  const panelVisible = async (timeout = 2_000) =>
-    (await heading.isVisible({ timeout }).catch(() => false)) ||
-    (await headingText.isVisible({ timeout: 500 }).catch(() => false));
+  const panelVisible = async (timeout = 2_000) => {
+    const deadline = Date.now() + timeout;
+    for (;;) {
+      if (await heading.isVisible({ timeout: 250 }).catch(() => false)) return true;
+      if (await headingText.isVisible({ timeout: 200 }).catch(() => false)) return true;
+      if (await visibleCheckinPanel(page)) return true;
+      if (Date.now() >= deadline) return false;
+      await page.waitForTimeout(250);
+    }
+  };
 
   if (await panelVisible(1_500)) {
     await apiTracker.waitFor('signList', 5_000).catch(() => null);
@@ -288,6 +330,16 @@ async function openRewardPanelIfNeeded(page, apiTracker) {
   }
 
   apiTracker.clear('signList');
+
+  // New 7-day check-in popup: open it from the header trigger when it did not auto-open.
+  const trigger = headerCheckinTrigger(page).first();
+  if (await trigger.isVisible({ timeout: 2_000 }).catch(() => false)) {
+    await trigger.click({ timeout: 5_000 }).catch(() => {});
+    if (await panelVisible(8_000)) {
+      await apiTracker.waitFor('signList', 10_000).catch(() => null);
+      return true;
+    }
+  }
 
   const gift = giftIconLocator(page).first();
   const giftReady = await gift.waitFor({ state: 'visible', timeout: 15_000 }).then(() => true).catch(() => false);
@@ -383,6 +435,17 @@ async function getDailyCheckinState(page, apiTracker) {
     };
   }
 
+  if (signData?.loginRequired) {
+    return { status: 'login_required', message: 'LitMedia reports this session is not logged in.' };
+  }
+
+  if (signData?.blocked) {
+    return {
+      status: 'missing',
+      message: `Check-in is not available for this account right now (status: ${signData.status}).`
+    };
+  }
+
   const signedHints = [
     page.getByText(TEXTS.alreadySigned).first(),
     page.getByText(/今天已簽|今日已簽到|已領取/i).first()
@@ -454,8 +517,11 @@ function rewardFieldsFromSignData(signData) {
 
 async function findCheckinButtons(page) {
   const candidates = [
-    page.getByRole('button', { name: /^簽到$/ }),
-    page.getByRole('button', { name: /^(立即)?簽到|領取獎勵|領取|Check\s*in|Claim$/i }),
+    // 7-day check-in popup: day 1 claims points directly, later days open a blind box.
+    page.getByRole('button', { name: /^開啟盲盒$/ }),
+    page.getByRole('button', { name: /^領取積分/ }),
+    page.getByRole('button', { name: /^(立即)?簽到$/ }),
+    page.getByRole('button', { name: /^(立即)?簽到|領取獎勵|Check\s*in|Claim$/i }),
     page.locator('button', { hasText: /^簽到$/ }),
     page.locator('button:has-text("簽到")')
   ];
@@ -469,8 +535,10 @@ async function findCheckinButtons(page) {
     for (let i = 0; i < count; i += 1) {
       const button = locator.nth(i);
       if (!(await button.isVisible().catch(() => false))) continue;
+      const text = (await button.innerText().catch(() => '')).trim();
+      if (NON_CLAIM_BUTTON_TEXT.test(text)) continue;
       const box = await button.boundingBox().catch(() => null);
-      const key = box ? `${Math.round(box.x)}:${Math.round(box.y)}:${Math.round(box.width)}` : await button.innerText().catch(() => String(i));
+      const key = box ? `${Math.round(box.x)}:${Math.round(box.y)}:${Math.round(box.width)}` : text || String(i);
       if (seen.has(key)) continue;
       seen.add(key);
       found.push(button);
@@ -486,6 +554,14 @@ export function interpretSignList(payload) {
   }
 
   const data = payload.data;
+
+  // 2026-11 redesign: `{ status, day, week, streak_days, remaining_days, days[],
+  // claimed_points, claimed_coupons, coupon_pending }` replaces the old
+  // `button_status` / `current_rewards_data` shape.
+  if (isWebSignListState(data)) {
+    return interpretWebSignListState(data);
+  }
+
   const continueDay = Number(data.continue_day ?? data.user_sign_data?.continue_day ?? 0) || 0;
   const lastSignDay = data.user_sign_data?.last_sign_day ?? null;
   const buttonStatus = Number(data.button_status);
@@ -572,6 +648,86 @@ function pickTodayReward(rewards, { alreadyDone, continueDay }) {
     rewards.find((item) => item.day === continueDay) ||
     null
   );
+}
+
+function isWebSignListState(data) {
+  return (
+    Array.isArray(data.days) ||
+    (typeof data.status === 'string' &&
+      data.button_status === undefined &&
+      data.current_rewards_data === undefined)
+  );
+}
+
+function parseWebSignDay(item) {
+  if (!item || typeof item !== 'object') return null;
+  const day = Number(item.day);
+  if (!Number.isFinite(day)) return null;
+
+  const reward = item.reward && typeof item.reward === 'object' ? item.reward : {};
+  const points = toNonNegativeNumber(reward.points_num);
+  const bonus = toNonNegativeNumber(reward.bonus_points) ?? 0;
+
+  return {
+    day,
+    status: String(item.status ?? '').toLowerCase(),
+    reward: {
+      type: Number(reward.type),
+      pointsNum: points != null ? points + bonus : null,
+      discountRate: toNonNegativeNumber(reward.discount_rate),
+      discountType: toNonNegativeNumber(reward.discount_type)
+    }
+  };
+}
+
+function interpretWebSignListState(data) {
+  const status = String(data.status ?? '').toLowerCase();
+  const days = Array.isArray(data.days) ? data.days.map(parseWebSignDay).filter(Boolean) : [];
+  const currentDay = Number(data.day) || 0;
+  const todayEntry = days.find((item) => item.day === currentDay) ?? null;
+  const todayStatus = todayEntry?.status ?? '';
+
+  // status: claimable | claimed | ended | login | ip_limited
+  const ended = status === 'ended';
+  const claimedToday = ended || status === 'claimed' || todayStatus === 'claimed';
+  const loginRequired = status === 'login';
+  const blocked = status === 'ip_limited';
+  const available =
+    !claimedToday &&
+    !loginRequired &&
+    !blocked &&
+    (status === 'claimable' || todayStatus === 'claimable');
+
+  const reward = todayEntry?.reward ?? null;
+  const todayPoints = reward?.pointsNum ?? null;
+  const todayRewardType = reward ? classifyRewardType(reward.type) : null;
+  const continueDay =
+    Number(data.streak_days ?? 0) || days.filter((item) => item.status === 'claimed').length;
+  const lastSignDay = claimedToday ? taipeiDateString() : null;
+
+  return {
+    continueDay,
+    lastSignDay,
+    buttonStatus: claimedToday
+      ? BUTTON_STATUS.ALREADY_DONE
+      : available
+        ? BUTTON_STATUS.AVAILABLE
+        : undefined,
+    todayPoints,
+    todayRewardType,
+    todayDiscountRate: reward?.discountRate ?? null,
+    todayDiscountType: reward?.discountType ?? null,
+    signedToday: claimedToday,
+    alreadyDone: claimedToday,
+    available,
+    loginRequired,
+    blocked,
+    status,
+    cycleDay: currentDay,
+    remainingDays: Number(data.remaining_days) || 0,
+    couponPending: Boolean(data.coupon_pending),
+    raw: data
+  };
 }
 
 function formatAlreadyDoneMessage(signData) {
@@ -693,15 +849,34 @@ async function verifyCheckinSuccess(
   if (checkinResponse?.json) {
     const payload = checkinResponse.json;
     if (payload.code === 200) {
+      // New web-checkin shape: { state, reward, new_claim }. Legacy shape: flat reward fields.
+      const payloadData = payload.data && typeof payload.data === 'object' ? payload.data : {};
+      const reward =
+        payloadData.reward && typeof payloadData.reward === 'object' ? payloadData.reward : payloadData;
+      const nextState =
+        payloadData.state && typeof payloadData.state === 'object'
+          ? interpretSignList({ code: 200, data: payloadData.state })
+          : null;
       // `type`: 1 = points, 2 = coupon (折價券); coupons carry discount_rate / discount_type.
-      const rewardType = classifyRewardType(payload.data?.type) ?? expectedRewardType ?? undefined;
+      const rewardType =
+        classifyRewardType(reward?.type) ??
+        nextState?.todayRewardType ??
+        expectedRewardType ??
+        undefined;
       const discountRate =
-        toNonNegativeNumber(payload.data?.discount_rate) ?? expectedDiscountRate ?? undefined;
+        toNonNegativeNumber(reward?.discount_rate) ??
+        nextState?.todayDiscountRate ??
+        expectedDiscountRate ??
+        undefined;
       const discountType =
-        toNonNegativeNumber(payload.data?.discount_type) ?? expectedDiscountType ?? undefined;
+        toNonNegativeNumber(reward?.discount_type) ??
+        nextState?.todayDiscountType ??
+        expectedDiscountType ??
+        undefined;
       const points =
-        Number(payload.data?.points_num ?? payload.data?.points ?? payload.data?.reward_points) ||
+        Number(reward?.points_num ?? reward?.points ?? reward?.reward_points) ||
         expectedPoints ||
+        nextState?.todayPoints ||
         null;
       const creditAfter = await readCreditBalance(page, apiTracker);
       return {
@@ -719,8 +894,8 @@ async function verifyCheckinSuccess(
         ...(discountRate != null ? { discountRate } : {}),
         ...(discountType != null ? { discountType } : {}),
         creditBalance: creditAfter ?? undefined,
-        continueDay: Number(payload.data?.continue_day) || undefined,
-        lastSignDay: payload.data?.last_sign_day || taipeiDateString()
+        continueDay: Number(payloadData.continue_day ?? nextState?.continueDay) || undefined,
+        lastSignDay: payloadData.last_sign_day || nextState?.lastSignDay || taipeiDateString()
       };
     }
 
@@ -965,6 +1140,15 @@ async function readCreditBalance(page, apiTracker) {
 async function readCreditBalanceFromPage(page) {
   try {
     const n = await page.evaluate(() => {
+      // New header shows points next to a star icon (#icon-lit-star); legacy header used the gift image.
+      const star = document.querySelector('svg use[href="#icon-lit-star"], use[href="#icon-lit-star"]');
+      if (star) {
+        const button = star.closest('button');
+        const text = (button?.innerText || '').replace(/[,，\s]/g, '');
+        const match = text.match(/^(\d{2,7})$/);
+        if (match) return Number(match[1]);
+      }
+
       const gift = document.querySelector(
         'img[alt="Gift credit"], img[alt*="Gift"], img[src*="gift-credit"], img[src*="gift"]'
       );
@@ -1029,12 +1213,33 @@ async function checkDailyCheckinAcrossPages(page, urls, apiTracker) {
       await apiTracker.waitFor('userInfo', 8_000).catch(() => null);
     }
 
-    const panelOpened = await openRewardPanelIfNeeded(page, apiTracker);
-    if (!panelOpened) {
-      console.log(`Reward panel did not open on ${url}.`);
+    // Both the legacy panel and the 7-day popup load get-web-sign-list on page
+    // load, so read the API state before opening anything. This avoids waiting
+    // for a trigger that no longer renders once the check-in is done.
+    if (!apiTracker.get('signList')) {
+      await apiTracker.waitFor('signList', 8_000).catch(() => null);
+    }
+
+    const preState = interpretSignList(apiTracker.get('signList')?.json);
+    if (preState && !preState.alreadyDone && !preState.loginRequired && !preState.blocked) {
+      const panelOpened = await openRewardPanelIfNeeded(page, apiTracker);
+      if (!panelOpened) {
+        console.log(`Reward panel did not open on ${url}.`);
+      }
     }
 
     const state = await getDailyCheckinState(page, apiTracker);
+
+    if (state.status === 'login_required') {
+      loginFailed = true;
+      console.log(`Login state not detected on ${url}.`);
+      if (i < urls.length - 1) {
+        await delayBeforeNextPage();
+        continue;
+      }
+      break;
+    }
+
     lastState = state;
     console.log(`Check-in button state on ${url}: ${state.message}`);
 
