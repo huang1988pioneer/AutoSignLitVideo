@@ -181,7 +181,20 @@
                 <TextBlock Grid.Column="1" Classes="caption" Text="瀏覽器"/>
                 <ComboBox x:Name="AccountComboBox" Grid.Row="1" HorizontalAlignment="Stretch" AutomationProperties.Name="帳號"/>
                 <ComboBox x:Name="BrowserComboBox" Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" AutomationProperties.Name="瀏覽器"/>
-                <TextBlock x:Name="AliasText" Grid.Row="2" Classes="detail"/>
+                <StackPanel Grid.Row="2" Spacing="6">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock x:Name="AliasText" Classes="detail" VerticalAlignment="Center"/>
+                    <Button x:Name="CopyAccountButton" MinHeight="30" Padding="10,4" Click="CopyAccountButton_OnClick"
+                            AutomationProperties.Name="複製帳號">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <PathIcon Width="14" Height="14" Data="M19,21H8V7H19M19,5H8A2,2 0 0,0 6,7V21A2,2 0 0,0 8,23H19A2,2 0 0,0 21,21V7A2,2 0 0,0 19,5M16,1H4A2,2 0 0,0 2,3V17H4V3H16V1Z"/>
+                        <TextBlock Text="複製帳號" VerticalAlignment="Center"/>
+                      </StackPanel>
+                    </Button>
+                  </StackPanel>
+                  <TextBlock x:Name="CopyAccountStatusText" Classes="detail" AutomationProperties.LiveSetting="Polite"
+                             IsVisible="{Binding Text, RelativeSource={RelativeSource Self}, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                </StackPanel>
                 <TextBlock x:Name="BrowserHintText" Grid.Row="2" Grid.Column="1" Classes="detail"/>
               </Grid>
             </StackPanel>
@@ -195,6 +208,8 @@
                 <Button x:Name="SaveLoginButton" Classes="primary" Margin="0,0,8,0" IsVisible="False" Click="SaveLoginButton_OnClick">儲存登入狀態</Button>
                 <Button x:Name="CancelLoginButton" IsVisible="False" Click="CancelLoginButton_OnClick">取消登入</Button>
               </WrapPanel>
+              <CheckBox x:Name="AutoSyncCheckBox" Content="登入完成後自動同步到 GitHub Actions"
+                        AutomationProperties.Name="登入完成後自動同步到 GitHub Actions"/>
               <TextBlock x:Name="LoginStatusText" Classes="detail" AutomationProperties.LiveSetting="Polite"
                          IsVisible="{Binding Text, RelativeSource={RelativeSource Self}, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
             </StackPanel>
@@ -206,6 +221,10 @@
                 <TextBlock x:Name="SecretNameText" Classes="data" Foreground="{StaticResource AccentPressedBrush}" TextWrapping="Wrap"/>
               </Border>
               <TextBlock x:Name="StateDescription" Classes="detail"/>
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <TextBlock Text="同步成功後" VerticalAlignment="Center"/>
+                <ComboBox x:Name="PostSyncComboBox" MinWidth="200" AutomationProperties.Name="同步成功後"/>
+              </StackPanel>
               <WrapPanel>
                 <Button x:Name="UploadSecretButton" Classes="primary" Margin="0,0,8,6" IsEnabled="False" Click="UploadSecretButton_OnClick">寫入 GitHub Secret</Button>
                 <Button x:Name="OpenSecretsButton" Margin="0,0,8,6" Click="OpenSecretsButton_OnClick">開啟 Secrets 頁面</Button>

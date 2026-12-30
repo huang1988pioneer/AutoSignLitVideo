@@ -18,11 +18,19 @@ public partial class MainWindow : Window
         "Firefox（備案）",
         "Edge（備案）"
     ];
+    private static readonly string[] PostSyncOptions =
+    [
+        "停在前台視窗",
+        "切換帳號，手動開啟",
+        "連續登入，自動開啟"
+    ];
     private readonly (string Root, string AuthDirectory) _workspace = FindWorkspace();
     private readonly GitHubActionsService _github;
     private readonly Dictionary<int, string> _aliases = LoadAliases();
     private readonly Dictionary<int, TextBox> _aliasInputs = new();
     private string _browser = LoadBrowserPreference();
+    private int _postSyncAction = LoadPostSyncPreference();
+    private bool _autoSync = LoadAutoSyncPreference();
     private Process? _loginProcess;
     private bool _loginCancelled;
     private bool _showingRunAccounts;
@@ -40,11 +48,25 @@ public partial class MainWindow : Window
         {
             StatusText.Text = "";
             LoginStatusText.Text = "";
+            CopyAccountStatusText.Text = "";
             RefreshAccountState();
         };
         BrowserComboBox.ItemsSource = BrowserOptions;
         BrowserComboBox.SelectedIndex = BrowserToIndex(_browser);
         BrowserComboBox.SelectionChanged += (_, _) => OnBrowserSelectionChanged();
+        PostSyncComboBox.ItemsSource = PostSyncOptions;
+        PostSyncComboBox.SelectedIndex = Math.Clamp(_postSyncAction, 0, PostSyncOptions.Length - 1);
+        PostSyncComboBox.SelectionChanged += (_, _) =>
+        {
+            _postSyncAction = PostSyncComboBox.SelectedIndex;
+            SaveSettings();
+        };
+        AutoSyncCheckBox.IsChecked = _autoSync;
+        AutoSyncCheckBox.IsCheckedChanged += (_, _) =>
+        {
+            _autoSync = AutoSyncCheckBox.IsChecked == true;
+            SaveSettings();
+        };
         AccountTableHeader.Child = BuildAccountHeader();
         RefreshAccountState();
         RefreshBrowserHint();
@@ -134,7 +156,12 @@ public partial class MainWindow : Window
     private void RefreshAccountState()
     {
         SecretNameText.Text = SecretName;
-        AliasText.Text = _aliases.GetValueOrDefault(AccountNumber) is { Length: > 0 } alias ? alias : "未設定別名";
+        var alias = _aliases.GetValueOrDefault(AccountNumber);
+        var email = AccountEmailFromAlias(alias);
+        AliasText.Text = string.IsNullOrWhiteSpace(alias) ? "未設定別名" : alias;
+        CopyAccountButton.IsEnabled = email is not null && AccountComboBox.IsEnabled;
+        ToolTip.SetTip(CopyAccountButton, email is null ? "請先在「帳號設定」填寫別名" : $"複製 {email}");
+        if (email is null) CopyAccountStatusText.Text = "";
         var state = ExistingStateFile();
         StateDescription.Text = state is null
             ? "尚未找到登入狀態。請先完成登入流程，儲存後即可複製 Base64 或寫入 GitHub Secret。"
@@ -148,7 +175,7 @@ public partial class MainWindow : Window
     private void OnBrowserSelectionChanged()
     {
         _browser = IndexToBrowser(BrowserComboBox.SelectedIndex);
-        SaveBrowserPreference(_browser);
+        SaveSettings();
         RefreshBrowserHint();
     }
 
@@ -160,13 +187,16 @@ public partial class MainWindow : Window
             $"程式會開啟 {label}。請在瀏覽器完成登入與所需的 OTP 或 CAPTCHA 驗證，再回到 App 按「儲存登入狀態」。";
     }
 
-    private async void RunLoginButton_OnClick(object? sender, RoutedEventArgs e)
+    private async void RunLoginButton_OnClick(object? sender, RoutedEventArgs e) => await StartLoginAsync();
+
+    private async Task StartLoginAsync()
     {
         if (_loginProcess is not null || !AccountComboBox.IsEnabled) return;
         var account = AccountNumber;
         var browser = _browser;
         using var process = new Process { StartInfo = CreateLoginStartInfo(account, browser) };
         _loginCancelled = false;
+        var saved = false;
         LoginStatusText.Text = $"正在準備 {BrowserShortLabel(browser)}。首次使用可能需要下載瀏覽器。";
         StatusText.Text = "";
         try
@@ -192,7 +222,10 @@ public partial class MainWindow : Window
             if (_loginCancelled)
                 LoginStatusText.Text = "已取消登入。";
             else if (process.ExitCode == 0)
+            {
+                saved = true;
                 LoginStatusText.Text = $"已儲存帳號 {account:00} 的登入狀態，可繼續設定 GitHub Secret。";
+            }
             else
                 LoginStatusText.Text = $"登入流程已結束，尚未儲存。{(error.Length > 900 ? error[..900] : error)}";
         }
@@ -205,6 +238,16 @@ public partial class MainWindow : Window
             SaveLoginButton.IsVisible = CancelLoginButton.IsVisible = false;
             RefreshAccountState();
         }
+
+        if (!saved || !_autoSync) return;
+        LoginStatusText.Text = $"已儲存帳號 {account:00} 的登入狀態，正在自動同步到 GitHub Actions。";
+        if (await SyncSecretAsync())
+        {
+            LoginStatusText.Text = $"已儲存帳號 {account:00} 的登入狀態並同步到 GitHub Secret。";
+            await ApplyPostSyncActionAsync();
+        }
+        else
+            LoginStatusText.Text = $"已儲存帳號 {account:00} 的登入狀態，但自動同步失敗。";
     }
 
     private ProcessStartInfo CreateLoginStartInfo(int account, string browser)
@@ -473,6 +516,23 @@ public partial class MainWindow : Window
         catch (Exception ex) { StatusText.Text = $"無法複製 Base64：{ex.Message}"; }
     }
 
+    private async void CopyAccountButton_OnClick(object? sender, RoutedEventArgs e)
+    {
+        var email = AccountEmailFromAlias(_aliases.GetValueOrDefault(AccountNumber));
+        if (email is null || !CopyAccountButton.IsEnabled) return;
+        try
+        {
+            var clipboard = Clipboard ?? throw new InvalidOperationException("剪貼簿無法使用。");
+            await clipboard.SetTextAsync(email);
+            CopyAccountStatusText.Text = $"已複製 {email}";
+            StatusText.Text = $"已複製帳號：{email}。";
+        }
+        catch (Exception ex)
+        {
+            CopyAccountStatusText.Text = $"無法複製帳號：{ex.Message}";
+        }
+    }
+
     private async void CopySecretButton_OnClick(object? sender, RoutedEventArgs e)
     {
         var name = SecretName;
@@ -487,12 +547,18 @@ public partial class MainWindow : Window
 
     private async void UploadSecretButton_OnClick(object? sender, RoutedEventArgs e)
     {
+        if (await SyncSecretAsync()) await ApplyPostSyncActionAsync();
+    }
+
+    private async Task<bool> SyncSecretAsync()
+    {
         var state = ExistingStateFile();
-        if (state is null) { RefreshAccountState(); return; }
+        if (state is null) { RefreshAccountState(); return false; }
 
         var name = SecretName;
         AccountComboBox.IsEnabled = false;
         RefreshAccountState();
+        var uploaded = false;
         try
         {
             var encoded = StorageStateSecret.Encode(await File.ReadAllBytesAsync(state));
@@ -503,6 +569,7 @@ public partial class MainWindow : Window
             StatusText.Text = $"正在寫入 GitHub Actions Secret：{name}（{encoded.Length:N0} 字元）。";
             await _github.SetActionsSecretAsync(GitHubActionsService.Repository, name, encoded);
             StatusText.Text = $"已寫入 GitHub Actions Secret：{name}（gzip+base64，{encoded.Length:N0} 字元）。";
+            uploaded = true;
         }
         catch (Exception ex)
         {
@@ -513,6 +580,23 @@ public partial class MainWindow : Window
             AccountComboBox.IsEnabled = true;
             RefreshAccountState();
         }
+        return uploaded;
+    }
+
+    private Task ApplyPostSyncActionAsync()
+    {
+        var action = PostSyncComboBox.SelectedIndex;
+        if (action <= 0) return Task.CompletedTask;
+        var syncedSecret = SecretName;
+        var next = AccountNumber % AccountCount + 1;
+        AccountComboBox.SelectedIndex = next - 1;
+        if (action == 1)
+        {
+            StatusText.Text = $"已寫入 {syncedSecret} 並切換到帳號 {next:00}，請按「開啟登入流程」。";
+            return Task.CompletedTask;
+        }
+        _ = StartLoginAsync();
+        return Task.CompletedTask;
     }
 
     private void OpenSecretsButton_OnClick(object? sender, RoutedEventArgs e) =>
@@ -614,6 +698,27 @@ public partial class MainWindow : Window
 
     private string? ExistingStateFile() => File.Exists(StateFile) ? StateFile : AccountNumber == 1 && File.Exists(LegacyStateFile) ? LegacyStateFile : null;
 
+    // Aliases name the account's email local part. A `_provider` suffix marks a
+    // non-Gmail mailbox (e.g. chbondg_outlook); everything else defaults to @gmail.com.
+    private static readonly Dictionary<string, string> AliasMailDomains = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["gmail"] = "gmail.com",
+        ["outlook"] = "outlook.com",
+        ["tutamail"] = "tutamail.com",
+        ["mailfence"] = "mailfence.com"
+    };
+
+    internal static string? AccountEmailFromAlias(string? alias)
+    {
+        var value = alias?.Trim();
+        if (string.IsNullOrEmpty(value)) return null;
+        if (value.Contains('@')) return value;
+        var separator = value.LastIndexOf('_');
+        if (separator > 0 && AliasMailDomains.TryGetValue(value[(separator + 1)..], out var domain))
+            return $"{value[..separator]}@{domain}";
+        return $"{value}@gmail.com";
+    }
+
     // daily-checkin.yml named labels 1–21, without the `-checkin` suffix.
     private static readonly Dictionary<int, string> DefaultAliases = new()
     {
@@ -707,14 +812,52 @@ public partial class MainWindow : Window
         return "chromium";
     }
 
-    private static void SaveBrowserPreference(string browser)
+    private static int LoadPostSyncPreference()
+    {
+        try
+        {
+            if (!File.Exists(SettingsFile)) return 1;
+            using var doc = JsonDocument.Parse(File.ReadAllText(SettingsFile));
+            if (doc.RootElement.TryGetProperty("postSyncAction", out var action) &&
+                action.TryGetInt32(out var index) && index >= 0 && index < PostSyncOptions.Length)
+            {
+                return index;
+            }
+        }
+        catch (JsonException) { /* fall through */ }
+        catch (IOException) { /* fall through */ }
+
+        return 1;
+    }
+
+    private static bool LoadAutoSyncPreference()
+    {
+        try
+        {
+            if (!File.Exists(SettingsFile)) return false;
+            using var doc = JsonDocument.Parse(File.ReadAllText(SettingsFile));
+            if (doc.RootElement.TryGetProperty("autoSync", out var autoSync) &&
+                autoSync.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            {
+                return autoSync.GetBoolean();
+            }
+        }
+        catch (JsonException) { /* fall through */ }
+        catch (IOException) { /* fall through */ }
+
+        return false;
+    }
+
+    private void SaveSettings()
     {
         try
         {
             Directory.CreateDirectory(AppDataDir);
-            var payload = JsonSerializer.Serialize(new Dictionary<string, string>
+            var payload = JsonSerializer.Serialize(new Dictionary<string, object>
             {
-                ["browser"] = NormalizeBrowser(browser)
+                ["browser"] = NormalizeBrowser(_browser),
+                ["postSyncAction"] = Math.Clamp(_postSyncAction, 0, PostSyncOptions.Length - 1),
+                ["autoSync"] = _autoSync
             });
             File.WriteAllText(SettingsFile, payload);
         }
